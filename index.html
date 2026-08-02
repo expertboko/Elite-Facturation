@@ -1,0 +1,2255 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Elite — Facturer plus Simplement</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.fedapay.com/checkout.js?v=1.1.7"></script>
+<style>
+  :root{
+    --ink:#15231D;
+    --paper:#FBF8F2;
+    --paper-alt:#F1EBDC;
+    --emerald:#0B6E4F;
+    --emerald-dark:#083F2C;
+    --gold:#B8863C;
+    --line:#DCD3BC;
+    --muted:#726B5A;
+    --danger:#AE4430;
+    --panel:#FFFFFF;
+    --shell:#EFEAE0;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--shell);
+    font-family:'Inter',sans-serif;
+    color:var(--ink);
+    -webkit-font-smoothing:antialiased;
+  }
+  ::selection{background:var(--gold);color:#fff;}
+  button{font-family:inherit;}
+
+  /* ---------- Screens ---------- */
+  .screen{display:none;}
+  .screen.active{display:block;}
+  .subscreen{display:none;}
+  .subscreen.active{display:block;}
+  #screen-invoice.subscreen.active{display:grid;}
+
+  /* ============ LOGIN ============ */
+  #screen-login.active{
+    display:flex;align-items:center;justify-content:center;
+    min-height:100vh;
+    background:
+      radial-gradient(circle at 15% 20%, rgba(184,134,60,.14), transparent 45%),
+      radial-gradient(circle at 85% 80%, rgba(11,110,79,.25), transparent 45%),
+      var(--ink);
+    padding:20px;
+    overflow-y:auto;
+  }
+  .login-card{
+    width:100%;max-width:380px;
+    background:var(--paper);
+    border-radius:14px;
+    padding:34px 30px 28px;
+    box-shadow:0 20px 60px rgba(0,0,0,.35);
+    border:1px solid rgba(184,134,60,.25);
+    margin:20px 0;
+  }
+  .login-logo{display:flex;align-items:center;gap:11px;margin-bottom:22px;}
+  .login-logo .mark{
+    width:40px;height:40px;border-radius:9px;
+    background:linear-gradient(135deg,var(--emerald),var(--emerald-dark));
+    display:flex;align-items:center;justify-content:center;
+    font-family:'Newsreader',serif;font-weight:700;color:var(--gold);font-size:20px;
+    border:1px solid rgba(184,134,60,.5);
+  }
+  .login-logo b{font-family:'Newsreader',serif;font-size:18px;font-weight:600;display:block;}
+  .login-logo span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;}
+  .login-card h2{font-family:'Newsreader',serif;font-size:20px;margin:0 0 4px;}
+  .login-card .sub{font-size:12.5px;color:var(--muted);margin:0 0 22px;}
+  .pw-wrap{position:relative;}
+  .pw-wrap button{
+    position:absolute;right:8px;top:50%;transform:translateY(-50%);
+    background:none;border:none;cursor:pointer;font-size:14px;color:var(--muted);padding:4px;
+  }
+  .login-error{
+    display:none;
+    background:#FBEAE5;border:1px solid var(--danger);color:var(--danger);
+    font-size:12px;border-radius:7px;padding:8px 10px;margin-top:4px;
+  }
+  .login-error.show{display:block;}
+  .shake{animation:shake .35s;}
+  @keyframes shake{
+    10%,90%{transform:translateX(-1px);}
+    20%,80%{transform:translateX(2px);}
+    30%,50%,70%{transform:translateX(-4px);}
+    40%,60%{transform:translateX(4px);}
+  }
+  .btn-block{width:100%;justify-content:center;margin-top:14px;}
+  .remember-row{display:flex;align-items:center;gap:7px;margin-top:10px;font-size:12px;color:var(--muted);}
+  .demo-hint{
+    margin-top:20px;font-size:11px;color:var(--muted);line-height:1.6;
+    background:var(--paper-alt);border-left:3px solid var(--gold);
+    padding:9px 11px;border-radius:0 7px 7px 0;
+  }
+  .demo-hint code{font-family:'IBM Plex Mono',monospace;background:#fff;padding:1px 4px;border-radius:3px;}
+  .signup-switch{text-align:center;font-size:12.5px;color:var(--muted);margin:14px 0 0;}
+  .signup-switch button{background:none;border:none;color:var(--emerald-dark);font-weight:700;cursor:pointer;padding:0;font-size:12.5px;}
+  .signup-success{
+    display:none;background:#E3EEE8;border:1px solid var(--emerald);color:var(--emerald-dark);
+    font-size:12px;border-radius:7px;padding:9px 10px;margin-top:4px;line-height:1.5;
+  }
+  .signup-section-title{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--gold);margin:20px 0 4px;border-top:1px solid var(--line);padding-top:16px;}
+  .signup-section-hint{font-size:11px;color:var(--muted);line-height:1.5;margin:0 0 12px;}
+
+  /* ============ App shell (post-login) ============ */
+  .topbar{
+    position:sticky;top:0;z-index:50;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:14px 28px;
+    background:var(--ink);
+    color:var(--paper);
+    box-shadow:0 2px 10px rgba(0,0,0,.15);
+  }
+  .brand{display:flex;align-items:center;gap:12px;}
+  .brand .mark{
+    width:34px;height:34px;border-radius:8px;
+    background:linear-gradient(135deg,var(--emerald),var(--emerald-dark));
+    display:flex;align-items:center;justify-content:center;
+    font-family:'Newsreader',serif;font-weight:700;color:var(--gold);font-size:18px;
+    border:1px solid rgba(184,134,60,.5);
+  }
+  .brand-text{line-height:1.15;}
+  .brand-text b{font-family:'Newsreader',serif;font-size:16px;font-weight:600;display:block;letter-spacing:.2px;}
+  .brand-text span{font-size:11px;color:#c9c2ae;text-transform:uppercase;letter-spacing:1px;}
+  .top-actions{display:flex;align-items:center;gap:10px;}
+  .top-greeting{font-size:12.5px;color:#d8d2bf;margin-right:4px;}
+  .top-greeting b{color:var(--paper);}
+  .btn{
+    font-family:'Inter',sans-serif;font-size:13px;font-weight:600;
+    border:1px solid transparent;border-radius:7px;
+    padding:10px 16px;cursor:pointer;
+    display:inline-flex;align-items:center;gap:8px;
+    transition:transform .12s ease, box-shadow .12s ease, background .12s ease;
+  }
+  .btn:active{transform:translateY(1px);}
+  .btn-primary{background:var(--gold);color:#241a06;}
+  .btn-primary:hover{filter:brightness(1.12);}
+  .btn-ghost{background:transparent;color:var(--paper);border-color:rgba(251,248,242,.3);}
+  .btn-ghost:hover{background:rgba(251,248,242,.08);}
+  .btn-save{background:var(--emerald);color:#fff;}
+  .btn-save:hover{filter:brightness(1.15);}
+  .btn-icon{padding:10px 12px;}
+
+  /* ============ Settings ============ */
+  .color-field{display:flex;align-items:center;gap:10px;}
+  .color-field input[type=color]{width:44px;height:36px;padding:2px;cursor:pointer;}
+  .preset-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;}
+  .preset-swatch{
+    display:inline-flex;align-items:center;gap:7px;
+    border:1px solid var(--line);border-radius:20px;background:#fff;
+    padding:6px 12px 6px 8px;font-size:12px;font-weight:600;color:var(--ink);cursor:pointer;
+  }
+  .preset-swatch:hover{border-color:var(--emerald);}
+  .preset-swatch .dot{width:14px;height:14px;border-radius:50%;display:inline-block;border:1px solid rgba(0,0,0,.15);}
+  .logo-row{display:flex;align-items:center;gap:18px;flex-wrap:wrap;}
+  .logo-preview{
+    width:84px;height:84px;border:1.5px dashed var(--line);border-radius:10px;
+    display:flex;align-items:center;justify-content:center;
+    font-size:11px;color:var(--muted);text-align:center;padding:6px;flex:none;
+    background:var(--paper-alt);overflow:hidden;
+  }
+  .logo-actions{display:flex;flex-direction:column;gap:8px;align-items:flex-start;}
+  .file-btn{
+    display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;
+    background:var(--paper-alt);border:1px solid var(--line);border-radius:7px;
+    padding:8px 14px;cursor:pointer;color:var(--ink);
+  }
+  .file-btn:hover{background:#E7E0CE;}
+  .file-btn input{display:none;}
+  .link-danger{background:none;border:none;color:var(--danger);font-size:12px;font-weight:600;cursor:pointer;padding:0;}
+  .settings-footer-actions{display:flex;justify-content:space-between;align-items:center;margin-top:6px;}
+  .settings-note{font-size:11.5px;color:var(--muted);line-height:1.5;margin:0 0 14px;}
+  .settings-note.locked{color:var(--danger);}
+  #company-panel input:disabled, #company-panel textarea:disabled{background:var(--paper-alt);color:var(--muted);cursor:not-allowed;}
+  .team-row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);}
+  .team-row:last-child{border-bottom:none;}
+  .team-avatar{width:34px;height:34px;border-radius:50%;background:var(--emerald);color:#fff;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;flex:none;}
+  .team-info{flex:1;min-width:0;}
+  .team-info .t-name{font-weight:600;font-size:13px;}
+  .team-info .t-meta{font-size:11.5px;color:var(--muted);}
+  .team-role-badge{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.3px;padding:3px 9px;border-radius:20px;flex:none;}
+  .team-role-badge.admin{background:var(--emerald);color:#fff;}
+  .team-role-badge.collab{background:var(--paper-alt);color:var(--muted);}
+  .team-you-tag{font-size:10px;color:var(--gold);font-weight:700;margin-left:6px;}
+
+  .custom-footer-msg{
+    margin-top:14px;padding:10px 12px;background:var(--paper-alt);
+    border-radius:0 7px 7px 0;border-left:3px solid var(--emerald);
+    font-size:11.5px;color:var(--ink);font-style:italic;line-height:1.5;display:none;
+  }
+  .inv-logo{max-height:44px;max-width:180px;display:none;margin-bottom:8px;object-fit:contain;}
+
+  /* ============ Dashboard ============ */
+  .dash-shell{max-width:1180px;margin:0 auto;padding:30px 28px 60px;}
+  .dash-head{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:22px;}
+  .dash-head h1{font-family:'Newsreader',serif;font-size:25px;margin:0 0 4px;}
+  .dash-head p{margin:0;font-size:13px;color:var(--muted);}
+
+  .kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-bottom:22px;}
+  .doc-actions{display:flex;gap:10px;flex-wrap:wrap;}
+  .doc-type-picker{padding:10px 14px;border:1px solid var(--line);border-radius:7px;font-size:13px;font-weight:600;background:#fff;color:var(--ink);}
+  .kpi-card{
+    background:var(--panel);border:1px solid var(--line);border-radius:11px;
+    padding:16px 17px;position:relative;overflow:hidden;
+  }
+  .kpi-card .kpi-icon{font-size:17px;margin-bottom:9px;display:block;}
+  .kpi-card .kpi-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;font-weight:600;margin-bottom:5px;}
+  .kpi-card .kpi-val{font-family:'IBM Plex Mono',monospace;font-size:19px;font-weight:600;color:var(--ink);}
+  .kpi-card.accent{border-color:var(--emerald);}
+  .kpi-card.accent .kpi-val{color:var(--emerald-dark);}
+
+  .panel-card{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:18px 20px;margin-bottom:20px;}
+  .panel-card h3{font-family:'Inter',sans-serif;font-size:13px;text-transform:uppercase;letter-spacing:.5px;margin:0 0 16px;color:var(--muted);}
+
+  .chart-bars{display:flex;align-items:flex-end;gap:14px;height:120px;padding:0 4px;}
+  .chart-col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:6px;}
+  .chart-bar{width:100%;max-width:38px;background:linear-gradient(180deg,var(--emerald),var(--emerald-dark));border-radius:5px 5px 2px 2px;min-height:3px;}
+  .chart-col .c-label{font-size:10px;color:var(--muted);}
+  .chart-col .c-val{font-size:9.5px;color:var(--ink);font-family:'IBM Plex Mono',monospace;}
+  .chart-empty{font-size:12.5px;color:var(--muted);text-align:center;padding:20px 0;}
+
+  table.dash-table{width:100%;border-collapse:collapse;font-size:13px;}
+  table.dash-table thead th{
+    text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.4px;
+    color:var(--muted);font-weight:700;padding:0 10px 10px;border-bottom:1px solid var(--line);
+  }
+  table.dash-table tbody td{padding:11px 10px;border-bottom:1px solid var(--line);}
+  table.dash-table tbody tr:hover{background:var(--paper-alt);}
+  table.dash-table td.num{font-family:'IBM Plex Mono',monospace;text-align:right;}
+  .badge{display:inline-block;padding:3px 9px;border-radius:20px;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.3px;}
+  .badge.draft{background:#EDE9DC;color:var(--muted);}
+  .badge.sent{background:#E3EEE8;color:var(--emerald-dark);}
+  .badge.paid{background:var(--emerald);color:#fff;}
+  .badge.late{background:#F6DFD8;color:var(--danger);}
+  .badge.doctype-facture{background:#E3EEE8;color:var(--emerald-dark);}
+  .badge.doctype-devis{background:#F3E9D2;color:#7A5A17;}
+  .badge.doctype-avoir{background:#F6DFD8;color:var(--danger);}
+  .badge.doctype-bonlivraison{background:#E4E9F2;color:#33507A;}
+  .badge.doctype-recu{background:#E9E4F2;color:#5A3D8A;}
+  .row-actions{display:flex;gap:6px;justify-content:flex-end;}
+  .icon-btn{
+    width:28px;height:28px;border-radius:6px;border:1px solid var(--line);background:#fff;
+    cursor:pointer;font-size:13px;display:inline-flex;align-items:center;justify-content:center;
+  }
+  .icon-btn:hover{background:var(--paper-alt);}
+  .icon-btn.danger:hover{background:#FBEAE5;border-color:var(--danger);}
+  .empty-state{text-align:center;padding:40px 10px;color:var(--muted);}
+  .empty-state .es-icon{font-size:30px;margin-bottom:10px;}
+  .empty-state p{margin:0 0 16px;font-size:13px;}
+  .dash-note{font-size:11px;color:var(--muted);text-align:center;margin-top:6px;}
+
+  /* ============ Invoice editor (form + preview) ============ */
+  #screen-invoice{
+    grid-template-columns:420px 1fr;
+    gap:0;
+    align-items:start;
+    min-height:calc(100vh - 62px);
+  }
+  .form-panel{
+    padding:24px 22px 80px;
+    max-height:calc(100vh - 62px);
+    overflow-y:auto;
+    border-right:1px solid var(--line);
+  }
+  .preview-wrap{padding:36px 28px;display:flex;justify-content:center;}
+
+  .section{background:var(--panel);border:1px solid var(--line);border-radius:10px;margin-bottom:16px;overflow:hidden;}
+  .section-head{display:flex;align-items:center;gap:9px;padding:12px 16px;background:var(--paper-alt);border-bottom:1px solid var(--line);cursor:pointer;user-select:none;}
+  .section-head .num{width:20px;height:20px;border-radius:50%;background:var(--emerald);color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;}
+  .section-head h3{margin:0;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;font-family:'Inter',sans-serif;}
+  .section-head .chev{margin-left:auto;font-size:12px;color:var(--muted);transition:transform .15s;}
+  .section.collapsed .chev{transform:rotate(-90deg);}
+  .section-body{padding:16px;display:flex;flex-direction:column;gap:12px;}
+  .section.collapsed .section-body{display:none;}
+
+  label{font-size:11.5px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;display:block;margin-bottom:5px;}
+  input[type=text],input[type=number],input[type=date],input[type=email],input[type=tel],input[type=password],textarea,select{
+    width:100%;border:1px solid var(--line);border-radius:7px;padding:9px 10px;
+    font-family:'Inter',sans-serif;font-size:13.5px;color:var(--ink);background:#fff;outline:none;
+    transition:border-color .12s;
+  }
+  input:focus,textarea:focus,select:focus{border-color:var(--emerald);}
+  textarea{resize:vertical;min-height:44px;}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .field small.hint{display:block;margin-top:4px;font-size:11px;color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0;}
+
+  .items-table{width:100%;border-collapse:collapse;font-size:12.5px;}
+  .items-table th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);font-weight:700;padding:0 6px 6px;}
+  .items-table td{padding:4px 6px;vertical-align:top;}
+  .items-table input{padding:7px 8px;font-size:12.5px;}
+  .items-table td.qty,.items-table td.pu{width:78px;}
+  .items-table td.amt{width:92px;text-align:right;font-family:'IBM Plex Mono',monospace;font-size:12.5px;padding-top:9px;white-space:nowrap;}
+  .items-table td.rm{width:26px;text-align:center;}
+  .rm-btn{width:22px;height:22px;border-radius:6px;border:1px solid var(--line);background:#fff;color:var(--danger);cursor:pointer;font-size:13px;line-height:1;}
+  .rm-btn:hover{background:#FBEAE5;}
+  .add-item-btn{align-self:flex-start;background:var(--paper-alt);border:1px dashed var(--emerald);color:var(--emerald-dark);font-weight:600;font-size:12.5px;padding:8px 14px;border-radius:7px;cursor:pointer;}
+  .add-item-btn:hover{background:#E7F1EC;}
+
+  .toggle-row{display:flex;align-items:center;justify-content:space-between;padding:8px 0;}
+  .toggle-row label{margin:0;}
+  .switch{position:relative;width:38px;height:22px;flex:none;}
+  .switch input{opacity:0;width:0;height:0;position:absolute;}
+  .slider{position:absolute;inset:0;background:#D7D0BE;border-radius:22px;cursor:pointer;transition:.15s;}
+  .slider:before{content:"";position:absolute;width:16px;height:16px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.15s;}
+  input:checked + .slider{background:var(--emerald);}
+  input:checked + .slider:before{transform:translateX(16px);}
+
+  .aib-options{display:flex;flex-direction:column;gap:8px;}
+  .aib-opt{display:flex;align-items:flex-start;gap:10px;border:1px solid var(--line);border-radius:8px;padding:9px 10px;cursor:pointer;}
+  .aib-opt.active{border-color:var(--emerald);background:#F2F8F5;}
+  .aib-opt input{margin-top:3px;}
+  .aib-opt .aib-label{font-size:13px;font-weight:600;color:var(--ink);}
+  .aib-opt .aib-desc{font-size:11.5px;color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0;margin-top:1px;}
+
+  .disclaimer{font-size:11px;color:var(--muted);line-height:1.5;background:var(--paper-alt);border-left:3px solid var(--gold);padding:9px 11px;border-radius:0 7px 7px 0;}
+
+  /* ---------- Invoice preview (paper) ---------- */
+  .paper{width:210mm;min-height:297mm;background:var(--paper);box-shadow:0 8px 30px rgba(0,0,0,.18);padding:16mm 15mm;position:relative;font-family:'Inter',sans-serif;}
+  .inv-head{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid var(--ink);padding-bottom:14px;margin-bottom:18px;}
+  .inv-company .co-name{font-family:'Newsreader',serif;font-size:22px;font-weight:700;color:var(--ink);margin:0 0 4px;}
+  .inv-company .co-line{font-size:11.5px;color:var(--muted);line-height:1.5;}
+  .inv-title-block{text-align:right;}
+  .inv-title-block .doc-type{font-family:'Newsreader',serif;font-style:italic;font-size:26px;color:var(--emerald-dark);letter-spacing:.5px;margin:0 0 6px;}
+  .inv-title-block .doc-num{font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600;color:var(--ink);}
+  .inv-title-block .doc-dates{font-size:11px;color:var(--muted);margin-top:4px;line-height:1.6;}
+  .inv-title-block .doc-status{margin-top:6px;}
+
+  .inv-parties{display:flex;gap:22px;margin-bottom:20px;}
+  .pv-extra-info{background:#F5F1E6;border:1px solid var(--line);border-radius:8px;padding:10px 14px;font-size:11.5px;color:var(--ink);margin-bottom:16px;line-height:1.6;}
+  .pv-extra-info b{color:var(--gold);text-transform:uppercase;font-size:10px;letter-spacing:.4px;}
+  .party{flex:1;background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 14px;}
+  .party .eyebrow{font-size:10px;text-transform:uppercase;letter-spacing:.6px;color:var(--gold);font-weight:700;margin-bottom:6px;}
+  .party .p-name{font-weight:700;font-size:13.5px;margin-bottom:3px;}
+  .party .p-line{font-size:11.5px;color:var(--muted);line-height:1.5;}
+
+  table.inv-items{width:100%;border-collapse:collapse;margin-bottom:16px;}
+  table.inv-items thead th{background:var(--ink);color:var(--paper);font-size:10px;text-transform:uppercase;letter-spacing:.5px;padding:8px 10px;text-align:left;}
+  table.inv-items thead th.num{text-align:right;}
+  table.inv-items tbody td{padding:8px 10px;font-size:12px;border-bottom:1px solid var(--line);}
+  table.inv-items tbody td.num{text-align:right;font-family:'IBM Plex Mono',monospace;}
+  table.inv-items tbody tr:nth-child(even){background:#F5F1E6;}
+
+  .inv-bottom{display:flex;gap:24px;margin-top:6px;}
+  .inv-qr-block{width:150px;flex:none;text-align:center;}
+  .stamp-ring{width:120px;height:120px;border:2px dashed var(--line);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 8px;padding:8px;}
+  .inv-qr-block canvas{width:100% !important;height:100% !important;}
+  .inv-qr-block .qr-caption{font-size:9.5px;color:var(--muted);line-height:1.4;}
+
+  .inv-totals{flex:1;}
+  .totals-table{width:100%;border-collapse:collapse;font-size:12.5px;}
+  .totals-table td{padding:5px 4px;}
+  .totals-table td.t-label{color:var(--muted);}
+  .totals-table td.t-val{text-align:right;font-family:'IBM Plex Mono',monospace;font-weight:600;}
+  .totals-table tr.net td{border-top:2px solid var(--ink);padding-top:9px;}
+  .totals-table tr.net td.t-label{font-weight:700;color:var(--ink);font-size:13.5px;}
+  .totals-table tr.net td.t-val{font-size:15px;font-weight:700;color:var(--emerald-dark);}
+  .totals-table tr.aib td{color:var(--danger);}
+  .totals-table tr.aib td.t-val{color:var(--danger);}
+
+  .inv-footer{margin-top:26px;padding-top:12px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:flex-end;}
+  .legal-mentions{font-size:9.5px;color:var(--muted);max-width:340px;line-height:1.5;}
+  .sign-box{width:190px;height:70px;border:1px solid var(--line);border-radius:6px;position:relative;}
+  .sign-box .sb-label{position:absolute;bottom:5px;left:0;right:0;text-align:center;font-size:9.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;}
+
+  /* ---------- Toast ---------- */
+  .toast{
+    position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(20px);
+    background:var(--ink);color:var(--paper);padding:11px 20px;border-radius:8px;
+    font-size:13px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.25);
+    opacity:0;pointer-events:none;transition:opacity .2s, transform .2s;z-index:100;
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+  /* Print */
+  @media print{
+    body *{visibility:hidden;}
+    .paper,.paper *{visibility:visible;}
+    .paper{position:absolute;top:0;left:0;box-shadow:none;margin:0;}
+    .topbar,.form-panel{display:none;}
+    #screen-invoice{display:block;}
+    .preview-wrap{padding:0;}
+  }
+
+  @media (max-width:900px){
+    #screen-invoice{grid-template-columns:1fr;}
+    .form-panel{max-height:none;border-right:none;border-bottom:1px solid var(--line);}
+    .paper{width:100%;min-height:auto;padding:6mm;}
+    .kpi-grid{grid-template-columns:1fr 1fr;}
+    .logo-row{flex-direction:column;align-items:flex-start;}
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ LOGIN SCREEN ============ -->
+<div id="screen-login" class="screen active">
+  <div class="login-card">
+    <div class="login-logo">
+      <div class="mark">₣</div>
+      <div>
+        <b>Elite Facturation</b>
+        <span>Facturer plus facilement</span>
+      </div>
+    </div>
+
+    <!-- ---- Formulaire de connexion ---- -->
+    <div id="login-view">
+      <h2>Connexion</h2>
+      <p class="sub">Accédez à votre tableau de bord de facturation.</p>
+      <form onsubmit="handleLogin(event)">
+        <div class="field">
+          <label>Adresse email</label>
+          <input type="email" id="login-email" placeholder="vous@elitemediaplus.com" required>
+        </div>
+        <div class="field" style="margin-top:12px;">
+          <label>Mot de passe</label>
+          <div class="pw-wrap">
+            <input type="password" id="login-password" placeholder="••••••••" required>
+            <button type="button" onclick="togglePw('login-password')">👁</button>
+          </div>
+        </div>
+        <div class="remember-row" style="justify-content:space-between;">
+          <span></span>
+          <button type="button" onclick="handleForgotPassword()" style="background:none;border:none;color:var(--emerald-dark);font-size:12px;font-weight:600;cursor:pointer;padding:0;">Mot de passe oublié ?</button>
+        </div>
+        <div class="login-error" id="login-error">Email ou mot de passe incorrect.</div>
+        <button type="submit" class="btn btn-primary btn-block">Se connecter</button>
+      </form>
+      <p class="signup-switch">Pas encore de compte ? <button type="button" onclick="showAuthView('signup')">Créer un compte</button></p>
+      <div class="demo-hint">
+        🔑 Connectez-vous avec votre compte, ou créez-en un si c'est votre première visite.<br>
+        Votre session reste ouverte tant que vous ne vous déconnectez pas — même après avoir fermé l'onglet.
+      </div>
+    </div>
+
+    <!-- ---- Formulaire de création de compte ---- -->
+    <div id="signup-view" style="display:none;">
+      <h2>Créer un compte</h2>
+      <p class="sub">Facturer plus facilement en quelques secondes.</p>
+      <p class="signup-section-title">Informations sur l'Administrateur</p>
+      <form onsubmit="handleSignup(event)">
+        <div class="field">
+          <label>Nom complet</label>
+          <input type="text" id="signup-name" placeholder="Alex Boko" required>
+        </div>
+        <div class="field" style="margin-top:12px;">
+          <label>Titre</label>
+          <input type="text" id="signup-title" placeholder="Directeur Général">
+        </div>
+        <div class="field" style="margin-top:12px;">
+          <label>Adresse email</label>
+          <input type="email" id="signup-email" placeholder="vous@elitemediaplus.com" required>
+        </div>
+        <div class="field" style="margin-top:12px;">
+          <label>Mot de passe</label>
+          <div class="pw-wrap">
+            <input type="password" id="signup-password" placeholder="8 caractères minimum" minlength="8" required>
+            <button type="button" onclick="togglePw('signup-password')">👁</button>
+          </div>
+        </div>
+        <div class="field" style="margin-top:12px;">
+          <label>Confirmer le mot de passe</label>
+          <div class="pw-wrap">
+            <input type="password" id="signup-password-confirm" placeholder="8 caractères minimum" minlength="8" required>
+            <button type="button" onclick="togglePw('signup-password-confirm')">👁</button>
+          </div>
+        </div>
+
+        <p class="signup-section-title">Informations sur l'Entreprise</p>
+        <p class="signup-section-hint">Ces informations serviront de valeurs par défaut pour vos factures et devis. Elles ne sont enregistrées que lors de la création du compte — et ne peuvent être modifiées que par l'administrateur dans Paramètres → Gestion de compte.</p>
+        <div class="field">
+          <label>Nom de l'entreprise</label>
+          <input type="text" id="signup-co-name" placeholder="Agence EliteMedia Plus">
+        </div>
+        <div class="field" style="margin-top:12px;">
+          <label>Adresse</label>
+          <textarea id="signup-co-addr" placeholder="Kowégbo Ilot 753, Akpakpa, Cotonou, Bénin"></textarea>
+        </div>
+        <div class="row2" style="margin-top:12px;">
+          <div class="field"><label>Téléphone</label><input type="tel" id="signup-co-phone"></div>
+          <div class="field"><label>Email pro</label><input type="email" id="signup-co-email"></div>
+        </div>
+        <div class="row2" style="margin-top:12px;">
+          <div class="field"><label>IFU</label><input type="text" id="signup-co-ifu"></div>
+          <div class="field"><label>RCCM</label><input type="text" id="signup-co-rccm"></div>
+        </div>
+
+        <div class="login-error" id="signup-error"></div>
+        <div class="signup-success" id="signup-success" style="display:none;"></div>
+        <button type="submit" class="btn btn-primary btn-block" id="signup-submit" style="margin-top:16px;">Créer mon compte</button>
+      </form>
+      <p class="signup-switch">Déjà un compte ? <button type="button" onclick="showAuthView('login')">Se connecter</button></p>
+    </div>
+
+  </div>
+</div>
+
+<!-- ============ APP (post-login) ============ -->
+<div id="app" class="screen">
+  <div class="topbar">
+    <div class="brand">
+      <div class="mark">₣</div>
+      <div class="brand-text">
+        <b>Elite Facturation</b>
+        <span>Facturer plus Facilement</span>
+      </div>
+    </div>
+    <div class="top-actions" id="topbar-actions"></div>
+  </div>
+
+  <!-- ============ DASHBOARD ============ -->
+  <div id="screen-dashboard" class="subscreen active">
+    <div class="dash-shell">
+      <div class="dash-head">
+        <div>
+          <h1>Tableau de bord</h1>
+          <p>Vue d'ensemble de vos factures et devis.</p>
+        </div>
+        <div class="doc-actions">
+          <select id="new-doc-type-picker" class="doc-type-picker">
+            <option value="Facture">Facture</option>
+            <option value="Devis">Devis</option>
+            <option value="Avoir">Avoir</option>
+            <option value="BonLivraison">Bon de livraison</option>
+            <option value="Recu">Reçu</option>
+          </select>
+          <button class="btn btn-primary" onclick="newDocument(document.getElementById('new-doc-type-picker').value)">+ Créer</button>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <span class="kpi-icon">📄</span>
+          <div class="kpi-label">Factures émises</div>
+          <div class="kpi-val" id="kpi-count">0</div>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-icon">📝</span>
+          <div class="kpi-label">Devis créés</div>
+          <div class="kpi-val" id="kpi-devis">0</div>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-icon">💰</span>
+          <div class="kpi-label">Total facturé (TTC)</div>
+          <div class="kpi-val" id="kpi-ttc">0 FCFA</div>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-icon">🧾</span>
+          <div class="kpi-label">Total retenu AIB</div>
+          <div class="kpi-val" id="kpi-aib">0 FCFA</div>
+        </div>
+        <div class="kpi-card accent">
+          <span class="kpi-icon">✅</span>
+          <div class="kpi-label">Net à recevoir</div>
+          <div class="kpi-val" id="kpi-net">0 FCFA</div>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <h3>Montant facturé par mois (TTC)</h3>
+        <div id="chart-area"></div>
+      </div>
+
+      <div class="panel-card">
+        <h3>Factures &amp; devis</h3>
+        <div id="invoices-area"></div>
+      </div>
+      <p class="dash-note">Vos factures et devis sont enregistrés dans votre base Supabase et restent accessibles à chaque connexion.</p>
+    </div>
+  </div>
+
+  <!-- ============ SETTINGS ============ -->
+  <div id="screen-settings" class="subscreen">
+    <div class="dash-shell" style="max-width:760px;">
+      <div class="dash-head">
+        <div>
+          <h1>Paramètres</h1>
+          <p>Personnalisez l'apparence de vos factures et de l'application.</p>
+        </div>
+      </div>
+
+      <div class="panel-card" id="company-panel">
+        <h3>Gestion de compte — Entreprise émettrice</h3>
+        <p class="settings-note" id="company-panel-note"></p>
+        <div class="field">
+          <label>Nom de l'entreprise</label>
+          <input type="text" id="acct-co-name" disabled>
+        </div>
+        <div class="field" style="margin-top:12px;">
+          <label>Adresse</label>
+          <textarea id="acct-co-addr" disabled></textarea>
+        </div>
+        <div class="row2" style="margin-top:12px;">
+          <div class="field"><label>Téléphone</label><input type="tel" id="acct-co-phone" disabled></div>
+          <div class="field"><label>Email</label><input type="email" id="acct-co-email" disabled></div>
+        </div>
+        <div class="row2" style="margin-top:12px;">
+          <div class="field"><label>IFU</label><input type="text" id="acct-co-ifu" disabled></div>
+          <div class="field"><label>RCCM</label><input type="text" id="acct-co-rccm" disabled></div>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:14px;">
+          <button class="btn btn-save" id="company-edit-btn" onclick="toggleCompanyEdit(true)">✏️ Modifier</button>
+          <button class="btn btn-save" id="company-save-btn" style="display:none;" onclick="saveCompanyProfile()">💾 Enregistrer</button>
+          <button class="btn btn-ghost" id="company-cancel-btn" style="display:none;border-color:var(--line);color:var(--muted);" onclick="toggleCompanyEdit(false)">Annuler</button>
+        </div>
+      </div>
+
+      <div class="panel-card" id="team-panel" style="display:none;">
+        <h3>Gestion de compte — Utilisateurs</h3>
+        <p class="settings-note">Ajoutez des comptes pour votre équipe. Seul un administrateur peut créer ou modifier des comptes.</p>
+
+        <div id="team-list"></div>
+
+        <button class="btn btn-save" id="team-add-btn" style="margin-top:14px;" onclick="toggleAddMemberForm(true)">+ Ajouter un utilisateur</button>
+
+        <form id="team-add-form" style="display:none;margin-top:14px;border-top:1px solid var(--line);padding-top:16px;" onsubmit="createTeamMember(event)">
+          <div class="row2">
+            <div class="field"><label>Nom complet</label><input type="text" id="new-user-name" required></div>
+            <div class="field"><label>Titre</label><input type="text" id="new-user-title" placeholder="Commercial"></div>
+          </div>
+          <div class="field" style="margin-top:12px;">
+            <label>Email</label>
+            <input type="email" id="new-user-email" required>
+          </div>
+          <div class="row2" style="margin-top:12px;">
+            <div class="field">
+              <label>Mot de passe temporaire</label>
+              <div class="pw-wrap">
+                <input type="password" id="new-user-password" minlength="8" placeholder="8 caractères minimum" required>
+                <button type="button" onclick="togglePw('new-user-password')">👁</button>
+              </div>
+            </div>
+            <div class="field">
+              <label>Rôle</label>
+              <select id="new-user-role">
+                <option value="Collaborateur">Collaborateur</option>
+                <option value="Administrateur">Administrateur</option>
+              </select>
+            </div>
+          </div>
+          <div class="login-error" id="team-add-error"></div>
+          <div style="display:flex;gap:10px;margin-top:14px;">
+            <button type="submit" class="btn btn-save" id="team-add-submit">Créer le compte</button>
+            <button type="button" class="btn btn-ghost" style="border-color:var(--line);color:var(--muted);" onclick="toggleAddMemberForm(false)">Annuler</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="panel-card">
+        <h3>Couleurs</h3>
+        <div class="row2">
+          <div class="field">
+            <label>Couleur principale</label>
+            <div class="color-field"><input type="color" id="set-color-primary" value="#0B6E4F" oninput="onColorChange()"><span style="font-size:12px;color:var(--muted);">Boutons, titres, accents</span></div>
+          </div>
+          <div class="field">
+            <label>Couleur secondaire</label>
+            <div class="color-field"><input type="color" id="set-color-accent" value="#B8863C" oninput="onColorChange()"><span style="font-size:12px;color:var(--muted);">Détails, cachet, liseré</span></div>
+          </div>
+        </div>
+        <div class="preset-row" id="preset-row"></div>
+      </div>
+
+      <div class="panel-card">
+        <h3>Logo</h3>
+        <div class="logo-row">
+          <div class="logo-preview" id="logo-preview">Aucun logo</div>
+          <div class="logo-actions">
+            <label class="file-btn">📁 Choisir une image
+              <input type="file" accept="image/*" id="logo-input" onchange="onLogoChange(event)">
+            </label>
+            <button type="button" class="link-danger" onclick="removeLogo()">Supprimer le logo</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <h3>Affichage de l'émetteur</h3>
+        <div class="toggle-row">
+          <label style="margin:0;">Afficher le nom de l'entreprise sur la facture</label>
+          <label class="switch"><input type="checkbox" id="set-show-name" checked oninput="onSettingsChange()"><span class="slider"></span></label>
+        </div>
+        <div class="field hint" style="margin-top:2px;">
+          <small class="hint">Utile si votre logo contient déjà le nom de l'entreprise.</small>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <h3>Message de bas de facture</h3>
+        <textarea id="set-footer-msg" placeholder="Ex. Merci pour votre confiance ! Coordonnées bancaires : ..." oninput="onSettingsChange()" style="min-height:64px;"></textarea>
+      </div>
+
+      <div class="settings-footer-actions">
+        <button class="btn btn-ghost" style="border-color:var(--line);color:var(--muted);" onclick="resetSettings()">↺ Réinitialiser les paramètres</button>
+      </div>
+      <p class="dash-note">Ces paramètres s'appliquent immédiatement à l'aperçu, à l'impression et au PDF, et sont enregistrés sur votre compte.</p>
+    </div>
+  </div>
+
+  <!-- ============ INVOICE EDITOR ============ -->
+  <div id="screen-invoice" class="subscreen">
+    <aside class="form-panel">
+
+      <div class="section" id="sec-company">
+        <div class="section-head" onclick="toggleSection('sec-company')">
+          <div class="num">1</div><h3>Émetteur</h3><span class="chev">▾</span>
+        </div>
+        <div class="section-body">
+          <div class="field">
+            <label>Nom de l'entreprise</label>
+            <input type="text" id="co-name" value="Agence EliteMedia Plus" oninput="render()">
+          </div>
+          <div class="field">
+            <label>Adresse</label>
+            <textarea id="co-addr" oninput="render()">Kowégbo Ilot 753, Akpakpa, Cotonou, Bénin</textarea>
+          </div>
+          <div class="row2">
+            <div class="field"><label>Téléphone</label><input type="tel" id="co-phone" value="" oninput="render()"></div>
+            <div class="field"><label>Email</label><input type="email" id="co-email" value="" oninput="render()"></div>
+          </div>
+          <div class="row2">
+            <div class="field"><label>IFU</label><input type="text" id="co-ifu" value="" oninput="render()"></div>
+            <div class="field"><label>RCCM</label><input type="text" id="co-rccm" value="" oninput="render()"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section" id="sec-client">
+        <div class="section-head" onclick="toggleSection('sec-client')">
+          <div class="num">2</div><h3>Client</h3><span class="chev">▾</span>
+        </div>
+        <div class="section-body">
+          <div class="field"><label>Nom / Raison sociale</label><input type="text" id="cl-name" value="" placeholder="Nom du client" oninput="render()"></div>
+          <div class="field"><label>Adresse</label><textarea id="cl-addr" placeholder="Adresse du client" oninput="render()"></textarea></div>
+          <div class="row2">
+            <div class="field"><label>Téléphone</label><input type="tel" id="cl-phone" oninput="render()"></div>
+            <div class="field"><label>IFU (si dispo.)</label><input type="text" id="cl-ifu" oninput="render()"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section" id="sec-meta">
+        <div class="section-head" onclick="toggleSection('sec-meta')">
+          <div class="num">3</div><h3 id="sec-meta-title">Détails facture</h3><span class="chev">▾</span>
+        </div>
+        <div class="section-body">
+          <div class="field"><label>Numéro de document</label><input type="text" id="inv-num" oninput="render()"></div>
+          <div class="row2">
+            <div class="field"><label>Date d'émission</label><input type="date" id="inv-date" oninput="render()"></div>
+            <div class="field"><label id="due-date-label">Échéance</label><input type="date" id="inv-due" oninput="render()"></div>
+          </div>
+          <div class="field">
+            <label>Statut</label>
+            <select id="inv-status" onchange="render()"></select>
+          </div>
+
+          <div class="field" id="extra-origin" style="display:none;">
+            <label>Facture d'origine (référence)</label>
+            <input type="text" id="extra-origin-ref" placeholder="FACT-2026-0001" oninput="render()">
+          </div>
+
+          <div class="field" id="extra-delivery" style="display:none;">
+            <label>Adresse de livraison</label>
+            <textarea id="extra-delivery-addr" placeholder="Adresse où livrer les marchandises" oninput="render()"></textarea>
+          </div>
+
+          <div id="extra-payment" style="display:none;">
+            <div class="field">
+              <label>Mode de paiement</label>
+              <select id="extra-payment-method" onchange="render()">
+                <option>Espèces</option>
+                <option>Mobile Money</option>
+                <option>Virement bancaire</option>
+                <option>Chèque</option>
+              </select>
+            </div>
+            <div class="field" style="margin-top:12px;">
+              <label>Facture réglée (référence)</label>
+              <input type="text" id="extra-payment-ref" placeholder="FACT-2026-0001" oninput="render()">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section" id="sec-items">
+        <div class="section-head" onclick="toggleSection('sec-items')">
+          <div class="num">4</div><h3>Articles / Prestations</h3><span class="chev">▾</span>
+        </div>
+        <div class="section-body">
+          <table class="items-table">
+            <thead><tr><th>Désignation</th><th>Qté</th><th>P.U.</th><th>Montant</th><th></th></tr></thead>
+            <tbody id="items-body"></tbody>
+          </table>
+          <button class="add-item-btn" onclick="addItem()">+ Ajouter une ligne</button>
+        </div>
+      </div>
+
+      <div class="section" id="sec-tax">
+        <div class="section-head" onclick="toggleSection('sec-tax')">
+          <div class="num">5</div><h3>Fiscalité</h3><span class="chev">▾</span>
+        </div>
+        <div class="section-body">
+          <div class="toggle-row">
+            <label style="margin:0;">Assujetti à la TVA (18%)</label>
+            <label class="switch"><input type="checkbox" id="tva-on" checked oninput="render()"><span class="slider"></span></label>
+          </div>
+          <div id="aib-block">
+            <label style="margin-top:4px;">AIB — Acompte sur Impôt (retenue client)</label>
+            <div class="aib-options" id="aib-options">
+              <label class="aib-opt" data-rate="0">
+                <input type="radio" name="aib" value="0" checked oninput="render()">
+                <span><span class="aib-label">Aucune retenue (0%)</span><br><span class="aib-desc">Client non tenu d'opérer une retenue AIB.</span></span>
+              </label>
+              <label class="aib-opt" data-rate="1">
+                <input type="radio" name="aib" value="1" oninput="render()">
+                <span><span class="aib-label">1%</span><br><span class="aib-desc">Fournisseur détenteur d'IFU, à jour de ses obligations déclaratives.</span></span>
+              </label>
+              <label class="aib-opt" data-rate="3">
+                <input type="radio" name="aib" value="3" oninput="render()">
+                <span><span class="aib-label">3%</span><br><span class="aib-desc">Fournisseur détenteur d'IFU — taux applicable aux achats de biens.</span></span>
+              </label>
+              <label class="aib-opt" data-rate="5">
+                <input type="radio" name="aib" value="5" oninput="render()">
+                <span><span class="aib-label">5%</span><br><span class="aib-desc">Fournisseur sans IFU, ou prestations de services — taux majoré.</span></span>
+              </label>
+            </div>
+          </div>
+          <div class="disclaimer" id="devis-note" style="display:none;">ℹ️ Un devis n'entraîne pas de retenue AIB — celle-ci ne s'applique qu'au règlement effectif d'une facture.</div>
+          <div class="disclaimer">⚠️ Les taux de TVA et d'AIB sont configurables mais doivent être confirmés selon le régime fiscal réel de votre entreprise et de votre client (Direction Générale des Impôts, Bénin). Cet outil ne constitue pas un conseil fiscal.</div>
+        </div>
+      </div>
+
+      <div class="section" id="sec-signature">
+        <div class="section-head" onclick="toggleSection('sec-signature')">
+          <div class="num">6</div><h3>Signature électronique</h3><span class="chev">▾</span>
+        </div>
+        <div class="section-body">
+          <label style="margin:0;">Dessinez la signature (souris ou doigt)</label>
+          <canvas id="signature-pad" width="360" height="130" style="width:100%;height:130px;border:1px solid var(--line);border-radius:8px;background:#fff;touch-action:none;cursor:crosshair;"></canvas>
+          <button type="button" class="add-item-btn" onclick="clearSignature()">🗑 Effacer la signature</button>
+        </div>
+      </div>
+
+    </aside>
+
+    <section class="preview-wrap">
+      <div class="paper" id="paper">
+        <div class="inv-head">
+          <div class="inv-company">
+            <img id="pv-logo" class="inv-logo" alt="Logo">
+            <p class="co-name" id="pv-co-name">Agence EliteMedia Plus</p>
+            <div class="co-line" id="pv-co-addr">Kowégbo Ilot 753, Akpakpa, Cotonou, Bénin</div>
+            <div class="co-line" id="pv-co-contact"></div>
+            <div class="co-line" id="pv-co-ids"></div>
+          </div>
+          <div class="inv-title-block">
+            <p class="doc-type" id="pv-doctype">Facture</p>
+            <div class="doc-num" id="pv-inv-num">N° —</div>
+            <div class="doc-dates" id="pv-dates"></div>
+            <div class="doc-status" id="pv-status"></div>
+          </div>
+        </div>
+
+        <div class="inv-parties">
+          <div class="party">
+            <div class="eyebrow">Facturé par</div>
+            <div class="p-name" id="pv-party-co-name">—</div>
+            <div class="p-line" id="pv-party-co-addr">—</div>
+          </div>
+          <div class="party">
+            <div class="eyebrow">Facturé à</div>
+            <div class="p-name" id="pv-party-cl-name">—</div>
+            <div class="p-line" id="pv-party-cl-addr">—</div>
+          </div>
+        </div>
+
+        <div class="pv-extra-info" id="pv-extra-info" style="display:none;"></div>
+
+        <table class="inv-items">
+          <thead><tr><th>Désignation</th><th class="num">Qté</th><th class="num">P.U. (FCFA)</th><th class="num">Montant (FCFA)</th></tr></thead>
+          <tbody id="pv-items"></tbody>
+        </table>
+
+        <div class="inv-bottom">
+          <div class="inv-qr-block">
+            <div class="stamp-ring"><div id="qrcode"></div></div>
+            <div class="qr-caption">Scannez pour vérifier<br>l'authenticité de la facture</div>
+          </div>
+          <div class="inv-totals">
+            <table class="totals-table">
+              <tr><td class="t-label">Total Hors Taxes (HT)</td><td class="t-val" id="pv-ht">0 FCFA</td></tr>
+              <tr id="pv-tva-row"><td class="t-label" id="pv-tva-label">TVA (18%)</td><td class="t-val" id="pv-tva">0 FCFA</td></tr>
+              <tr><td class="t-label">Total Toutes Taxes Comprises (TTC)</td><td class="t-val" id="pv-ttc">0 FCFA</td></tr>
+              <tr class="aib" id="pv-aib-row"><td class="t-label" id="pv-aib-label">Retenue AIB</td><td class="t-val" id="pv-aib">0 FCFA</td></tr>
+              <tr class="net"><td class="t-label" id="pv-net-label">Net à payer</td><td class="t-val" id="pv-net">0 FCFA</td></tr>
+            </table>
+          </div>
+        </div>
+
+        <div class="custom-footer-msg" id="pv-footer-msg"></div>
+
+        <div class="inv-footer">
+          <div class="legal-mentions" id="pv-legal">Facture soumise à la réglementation en vigueur en République du Bénin. TVA au taux de 18% conformément au Code Général des Impôts. La retenue AIB, le cas échéant, est opérée par le client lors du règlement et reversée à la Direction Générale des Impôts.</div>
+          <div class="sign-box">
+            <img id="pv-signature-img" style="display:none;max-width:100%;max-height:44px;position:absolute;top:6px;left:0;right:0;margin:0 auto;object-fit:contain;">
+            <span class="sb-label" id="pv-signature-placeholder" style="position:absolute;top:8px;left:0;right:0;text-align:center;font-size:9px;color:var(--muted);">(non signé)</span>
+            <span class="sb-label" id="pv-signlabel">Cachet &amp; signature</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===================== SETTINGS (appearance) ===================== */
+const DEFAULT_SETTINGS = {colorPrimary:'#0B6E4F', colorAccent:'#B8863C', logoDataUrl:null, logoDims:null, showIssuerName:true, footerMessage:''};
+let settings = Object.assign({}, DEFAULT_SETTINGS);
+
+const PRESETS = [
+  {name:'Émeraude & Or', primary:'#0B6E4F', accent:'#B8863C'},
+  {name:'Bleu nuit & Argent', primary:'#1B3A5C', accent:'#9AA5B1'},
+  {name:'Bordeaux & Sable', primary:'#7A2E2E', accent:'#C9A66B'},
+  {name:'Ardoise & Cuivre', primary:'#3A4750', accent:'#B87333'}
+];
+
+function darken(hex, amt){
+  const c = hex.replace('#','');
+  const num = parseInt(c,16);
+  let r = (num>>16) - Math.round(255*amt);
+  let g = ((num>>8)&0xff) - Math.round(255*amt);
+  let b = (num&0xff) - Math.round(255*amt);
+  r=Math.max(0,r); g=Math.max(0,g); b=Math.max(0,b);
+  return '#' + [r,g,b].map(v=>v.toString(16).padStart(2,'0')).join('');
+}
+
+function applyTheme(){
+  const root = document.documentElement.style;
+  root.setProperty('--emerald', settings.colorPrimary);
+  root.setProperty('--emerald-dark', darken(settings.colorPrimary, 0.3));
+  root.setProperty('--gold', settings.colorAccent);
+}
+
+function renderPresets(){
+  const el = document.getElementById('preset-row');
+  el.innerHTML = PRESETS.map((p,i)=>`
+    <button type="button" class="preset-swatch" onclick="selectPreset(${i})">
+      <span class="dot" style="background:${p.primary}"></span><span class="dot" style="background:${p.accent}"></span>${p.name}
+    </button>`).join('');
+}
+let settingsSaveTimer = null;
+function queueSaveSettings(){
+  clearTimeout(settingsSaveTimer);
+  settingsSaveTimer = setTimeout(saveSettingsToDb, 600);
+}
+async function saveSettingsToDb(){
+  if(!currentUser) return;
+  await sb.from('app_settings').upsert({
+    user_id: currentUser.id,
+    color_primary: settings.colorPrimary,
+    color_accent: settings.colorAccent,
+    logo_data_url: settings.logoDataUrl,
+    show_issuer_name: settings.showIssuerName,
+    footer_message: settings.footerMessage
+  });
+}
+async function loadSettingsFromDb(){
+  const { data } = await sb.from('app_settings').select('*').eq('user_id', currentUser.id).maybeSingle();
+  if(data){
+    settings.colorPrimary = data.color_primary || DEFAULT_SETTINGS.colorPrimary;
+    settings.colorAccent = data.color_accent || DEFAULT_SETTINGS.colorAccent;
+    settings.logoDataUrl = data.logo_data_url || null;
+    settings.showIssuerName = data.show_issuer_name !== false;
+    settings.footerMessage = data.footer_message || '';
+    if(settings.logoDataUrl){
+      await new Promise(res=>{
+        const img = new Image();
+        img.onload = ()=>{ settings.logoDims = {w:img.naturalWidth, h:img.naturalHeight}; res(); };
+        img.onerror = res;
+        img.src = settings.logoDataUrl;
+      });
+    }
+  } else {
+    settings = Object.assign({}, DEFAULT_SETTINGS);
+  }
+  document.getElementById('set-color-primary').value = settings.colorPrimary;
+  document.getElementById('set-color-accent').value = settings.colorAccent;
+  document.getElementById('set-show-name').checked = settings.showIssuerName;
+  document.getElementById('set-footer-msg').value = settings.footerMessage;
+  updateLogoPreview();
+  applyTheme();
+}
+
+function selectPreset(i){
+  const p = PRESETS[i];
+  settings.colorPrimary = p.primary; settings.colorAccent = p.accent;
+  document.getElementById('set-color-primary').value = p.primary;
+  document.getElementById('set-color-accent').value = p.accent;
+  applyTheme(); render(); queueSaveSettings();
+}
+function onColorChange(){
+  settings.colorPrimary = document.getElementById('set-color-primary').value;
+  settings.colorAccent = document.getElementById('set-color-accent').value;
+  applyTheme(); render(); queueSaveSettings();
+}
+function onLogoChange(e){
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev){
+    const img = new Image();
+    img.onload = function(){
+      settings.logoDataUrl = ev.target.result;
+      settings.logoDims = {w:img.naturalWidth, h:img.naturalHeight};
+      updateLogoPreview(); render(); queueSaveSettings();
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+function removeLogo(){
+  settings.logoDataUrl = null; settings.logoDims = null;
+  document.getElementById('logo-input').value = '';
+  updateLogoPreview(); render(); queueSaveSettings();
+}
+function updateLogoPreview(){
+  const el = document.getElementById('logo-preview');
+  el.innerHTML = settings.logoDataUrl
+    ? `<img src="${settings.logoDataUrl}" style="max-width:100%;max-height:100%;object-fit:contain;">`
+    : 'Aucun logo';
+}
+function onSettingsChange(){
+  settings.showIssuerName = document.getElementById('set-show-name').checked;
+  settings.footerMessage = document.getElementById('set-footer-msg').value;
+  render(); queueSaveSettings();
+}
+function resetSettings(){
+  settings = Object.assign({}, DEFAULT_SETTINGS);
+  document.getElementById('set-color-primary').value = settings.colorPrimary;
+  document.getElementById('set-color-accent').value = settings.colorAccent;
+  document.getElementById('set-show-name').checked = true;
+  document.getElementById('set-footer-msg').value = '';
+  document.getElementById('logo-input').value = '';
+  updateLogoPreview(); applyTheme(); render();
+  saveSettingsToDb();
+  toast('Paramètres réinitialisés');
+}
+
+/* ===================== GESTION DE COMPTE (entreprise émettrice) ===================== */
+const COMPANY_FIELD_IDS = ['acct-co-name','acct-co-addr','acct-co-phone','acct-co-email','acct-co-ifu','acct-co-rccm'];
+
+function fillCompanyFields(){
+  const c = companyProfile || {name:'',addr:'',phone:'',email:'',ifu:'',rccm:''};
+  document.getElementById('acct-co-name').value = c.name;
+  document.getElementById('acct-co-addr').value = c.addr;
+  document.getElementById('acct-co-phone').value = c.phone;
+  document.getElementById('acct-co-email').value = c.email;
+  document.getElementById('acct-co-ifu').value = c.ifu;
+  document.getElementById('acct-co-rccm').value = c.rccm;
+}
+
+function renderCompanyPanel(){
+  const isAdmin = currentUser && currentUser.role === 'Administrateur';
+  fillCompanyFields();
+  COMPANY_FIELD_IDS.forEach(id=> document.getElementById(id).disabled = true);
+
+  document.getElementById('company-edit-btn').style.display = isAdmin ? '' : 'none';
+  document.getElementById('company-save-btn').style.display = 'none';
+  document.getElementById('company-cancel-btn').style.display = 'none';
+
+  const note = document.getElementById('company-panel-note');
+  if(isAdmin){
+    note.className = 'settings-note';
+    note.textContent = "Ces informations sont utilisées comme valeurs par défaut pour l'émetteur de toutes les factures et devis de l'équipe. Cliquez sur Modifier pour les changer.";
+  } else {
+    note.className = 'settings-note locked';
+    note.textContent = "🔒 Lecture seule — seul un administrateur peut modifier les informations de l'entreprise.";
+  }
+
+  document.getElementById('team-panel').style.display = isAdmin ? '' : 'none';
+  if(isAdmin){
+    toggleAddMemberForm(false);
+    loadTeamMembers();
+  }
+}
+
+function toggleCompanyEdit(editing){
+  if(!currentUser || currentUser.role !== 'Administrateur') return;
+  if(!editing) fillCompanyFields(); // annule : on restaure les valeurs enregistrées
+  COMPANY_FIELD_IDS.forEach(id=> document.getElementById(id).disabled = !editing);
+  document.getElementById('company-edit-btn').style.display = editing ? 'none' : '';
+  document.getElementById('company-save-btn').style.display = editing ? '' : 'none';
+  document.getElementById('company-cancel-btn').style.display = editing ? '' : 'none';
+  if(editing) document.getElementById('acct-co-name').focus();
+}
+
+async function saveCompanyProfile(){
+  if(!currentUser || currentUser.role !== 'Administrateur') return;
+  const row = {
+    id: 1,
+    co_name: document.getElementById('acct-co-name').value.trim(),
+    co_addr: document.getElementById('acct-co-addr').value.trim(),
+    co_phone: document.getElementById('acct-co-phone').value.trim(),
+    co_email: document.getElementById('acct-co-email').value.trim(),
+    co_ifu: document.getElementById('acct-co-ifu').value.trim(),
+    co_rccm: document.getElementById('acct-co-rccm').value.trim()
+  };
+  const { error } = await sb.from('company_profile').upsert(row);
+  if(error){ toast("Échec de l'enregistrement — réessayez"); return; }
+  await loadCompanyProfile();
+  toggleCompanyEdit(false);
+  toast('Informations de l\'entreprise enregistrées ✓');
+}
+
+/* ===================== GESTION DE COMPTE (utilisateurs de l'équipe) ===================== */
+function initials(name){
+  return (name||'?').trim().split(/\s+/).slice(0,2).map(w=>w[0]?.toUpperCase()||'').join('') || '?';
+}
+
+async function loadTeamMembers(){
+  const list = document.getElementById('team-list');
+  const { data, error } = await sb.from('profiles').select('id, full_name, title, role').order('full_name');
+  if(error){ list.innerHTML = '<p class="settings-note locked">Impossible de charger la liste des utilisateurs.</p>'; return; }
+  list.innerHTML = (data||[]).map(m=>`
+    <div class="team-row">
+      <div class="team-avatar">${escapeHtml(initials(m.full_name))}</div>
+      <div class="team-info">
+        <div class="t-name">${escapeHtml(m.full_name||'—')}${m.id===currentUser.id ? '<span class="team-you-tag">VOUS</span>' : ''}</div>
+        <div class="t-meta">${escapeHtml(m.title||'')}</div>
+      </div>
+      <span class="team-role-badge ${m.role==='Administrateur'?'admin':'collab'}">${escapeHtml(m.role||'Collaborateur')}</span>
+    </div>`).join('') || '<p class="settings-note">Aucun utilisateur pour l\'instant.</p>';
+}
+
+function toggleAddMemberForm(show){
+  document.getElementById('team-add-form').style.display = show ? 'block' : 'none';
+  document.getElementById('team-add-btn').style.display = show ? 'none' : '';
+  document.getElementById('team-add-error').classList.remove('show');
+  if(show){
+    document.getElementById('new-user-name').value = '';
+    document.getElementById('new-user-title').value = '';
+    document.getElementById('new-user-email').value = '';
+    document.getElementById('new-user-password').value = '';
+    document.getElementById('new-user-role').value = 'Collaborateur';
+  }
+}
+
+async function createTeamMember(e){
+  e.preventDefault();
+  const err = document.getElementById('team-add-error');
+  err.classList.remove('show');
+
+  const name = document.getElementById('new-user-name').value.trim();
+  const title = document.getElementById('new-user-title').value.trim();
+  const email = document.getElementById('new-user-email').value.trim().toLowerCase();
+  const password = document.getElementById('new-user-password').value;
+  const role = document.getElementById('new-user-role').value;
+
+  const submitBtn = document.getElementById('team-add-submit');
+  submitBtn.disabled = true; submitBtn.textContent = 'Création...';
+
+  // On garde une copie de la session admin en cours : la création d'un nouvel
+  // utilisateur peut basculer la session active du navigateur sur ce nouveau
+  // compte — on la restaure juste après pour ne jamais déconnecter l'admin.
+  const { data: { session: adminSession } } = await sb.auth.getSession();
+
+  const { data, error } = await sb.auth.signUp({
+    email, password,
+    options: { data: { full_name: name, title } }
+  });
+
+  if(adminSession){
+    await sb.auth.setSession({ access_token: adminSession.access_token, refresh_token: adminSession.refresh_token });
+  }
+
+  submitBtn.disabled = false; submitBtn.textContent = 'Créer le compte';
+
+  if(error){
+    err.textContent = error.message.includes('already registered') || error.message.includes('already exists')
+      ? "Un compte existe déjà avec cet email."
+      : "Impossible de créer le compte : " + error.message;
+    err.classList.add('show');
+    return;
+  }
+  if(!data.user){
+    err.textContent = "Le compte n'a pas pu être créé (réponse inattendue du serveur).";
+    err.classList.add('show');
+    return;
+  }
+
+  const { error: profileError } = await sb.from('profiles').insert({ id: data.user.id, full_name: name, title, role });
+  if(profileError){
+    err.textContent = "Compte créé, mais son profil n'a pas pu être enregistré : " + profileError.message;
+    err.classList.add('show');
+    return;
+  }
+
+  toggleAddMemberForm(false);
+  await loadTeamMembers();
+  toast('Compte utilisateur créé ✓');
+}
+
+/* ===================== SUPABASE CONFIG ===================== */
+// 1. Créez un projet gratuit sur https://supabase.com
+// 2. Project Settings → API → copiez "Project URL" et la clé "anon public"
+// 3. Collez-les ci-dessous (la clé "anon" est prévue pour être visible côté client, ce n'est pas un secret)
+const SUPABASE_URL = 'https://zeoyryyjebkbeyksuclb.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inplb3lyeXlqZWJrYmV5a3N1Y2xiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQ2NTY0MzMsImV4cCI6MjEwMDIzMjQzM30.8hoA1fAdsLeS2dM8nyS_LQG7YPiHieF6dUJrzDfHdAU';
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+// Appelle l'Edge Function "api" (Mobile Money, relances IA, rappels).
+// Ne fonctionne qu'une fois la fonction déployée et ses secrets configurés
+// côté Supabase — voir supabase/functions/api/index.ts.
+async function callBackend(action, payload){
+  const { data, error } = await sb.functions.invoke('api', { body: { action, payload } });
+  if(error) throw new Error(error.message || 'Erreur backend');
+  if(data?.error) throw new Error(data.error);
+  return data;
+}
+
+/* ===================== MOBILE MONEY (FedaPay) ===================== */
+// 1. Créez un compte sur https://fedapay.com
+// 2. Récupérez votre clé publique (Sandbox ou Live) dans votre tableau de bord FedaPay
+// 3. Collez-la ci-dessous (la clé publique est prévue pour être visible côté client)
+const FEDAPAY_PUBLIC_KEY = 'pk_live_6I7jMHwBP7Q1PN5MhqMrp32I';
+const FEDAPAY_ENVIRONMENT = 'sandbox'; // passez à 'live' une fois vos tests validés
+
+async function payWithFedaPay(){
+  if(FEDAPAY_PUBLIC_KEY.includes('VOTRE_CLE')){
+    toast('⚠️ Configurez FEDAPAY_PUBLIC_KEY dans le fichier avant de pouvoir encaisser un paiement.');
+    return;
+  }
+  if(typeof FedaPay === 'undefined'){
+    toast('Le module de paiement FedaPay ne s\'est pas chargé — vérifiez votre connexion.');
+    return;
+  }
+  const data = render();
+  const clEmail = document.getElementById('cl-email')?.value || '';
+  try{
+    const widget = FedaPay.init({
+      public_key: FEDAPAY_PUBLIC_KEY,
+      environment: FEDAPAY_ENVIRONMENT,
+      locale: 'fr',
+      transaction: {
+        amount: Math.max(1, Math.round(data.net)),
+        description: `Paiement facture ${data.invNum}`,
+        custom_metadata: { documentId: currentInvoiceId, invNum: data.invNum }
+      },
+      customer: {
+        email: clEmail || 'client@example.com',
+        firstname: (data.clName || 'Client').split(' ')[0] || 'Client',
+        lastname: (data.clName || 'Client').split(' ').slice(1).join(' ') || 'N/A',
+        phone_number: { number: (document.getElementById('cl-phone')?.value || '').replace(/\D/g,'') || '00000000', country: 'bj' }
+      },
+      currency: { iso: 'XOF' },
+      onComplete: async ({ reason, transaction }) => {
+        if(transaction && transaction.status === 'approved'){
+          try{
+            await callBackend('verify-payment', { transactionId: transaction.id, documentId: currentInvoiceId });
+            toast('Paiement confirmé ✓ Facture marquée payée');
+            await loadDocuments();
+            document.getElementById('inv-status').value = 'Payée';
+            render();
+          } catch(e){
+            toast("Paiement reçu mais échec de la vérification côté serveur : " + e.message);
+          }
+        } else {
+          toast('Paiement non finalisé (' + (reason || 'annulé') + ')');
+        }
+      }
+    });
+    widget.open();
+  } catch(e){
+    toast('Erreur lors du lancement du paiement : ' + e.message);
+  }
+}
+
+/* ===================== AUTH ===================== */
+let currentUser = null;   // {id, email, name, role}
+let currentSession = null;
+
+function togglePw(id){
+  const pw = document.getElementById(id);
+  pw.type = pw.type==='password' ? 'text' : 'password';
+}
+
+function showAuthView(view){
+  document.getElementById('login-view').style.display = view==='login' ? 'block' : 'none';
+  document.getElementById('signup-view').style.display = view==='signup' ? 'block' : 'none';
+  document.getElementById('login-error').classList.remove('show');
+  const se = document.getElementById('signup-error'); se.classList.remove('show'); se.textContent='';
+  document.getElementById('signup-success').style.display = 'none';
+}
+
+async function handleSignup(e){
+  e.preventDefault();
+  const name = document.getElementById('signup-name').value.trim();
+  const title = document.getElementById('signup-title').value.trim();
+  const email = document.getElementById('signup-email').value.trim().toLowerCase();
+  const pass = document.getElementById('signup-password').value;
+  const confirm = document.getElementById('signup-password-confirm').value;
+  const err = document.getElementById('signup-error');
+  const success = document.getElementById('signup-success');
+  err.classList.remove('show'); success.style.display = 'none';
+
+  const pendingCompanyInfo = {
+    name: document.getElementById('signup-co-name').value.trim(),
+    addr: document.getElementById('signup-co-addr').value.trim(),
+    phone: document.getElementById('signup-co-phone').value.trim(),
+    email: document.getElementById('signup-co-email').value.trim(),
+    ifu: document.getElementById('signup-co-ifu').value.trim(),
+    rccm: document.getElementById('signup-co-rccm').value.trim()
+  };
+
+  if(SUPABASE_URL.includes('VOTRE-PROJET') || SUPABASE_ANON_KEY.includes('VOTRE_CLE')){
+    err.textContent = "⚠️ Configuration Supabase manquante : remplacez SUPABASE_URL et SUPABASE_ANON_KEY en haut du fichier.";
+    err.classList.add('show');
+    return;
+  }
+  if(pass !== confirm){
+    err.textContent = "Les deux mots de passe ne correspondent pas.";
+    err.classList.add('show');
+    return;
+  }
+  if(pass.length < 8){
+    err.textContent = "Le mot de passe doit contenir au moins 8 caractères.";
+    err.classList.add('show');
+    return;
+  }
+
+  const submitBtn = document.getElementById('signup-submit');
+  submitBtn.disabled = true; submitBtn.textContent = 'Création...';
+  const { data, error } = await sb.auth.signUp({
+    email, password: pass,
+    options: { data: { full_name: name, title } }
+  });
+  submitBtn.disabled = false; submitBtn.textContent = 'Créer mon compte';
+
+  if(error){
+    err.textContent = error.message.includes('already registered') || error.message.includes('already exists')
+      ? "Un compte existe déjà avec cet email — connectez-vous plutôt."
+      : "Impossible de créer le compte : " + error.message;
+    err.classList.add('show');
+    return;
+  }
+
+  if(data.session){
+    // Confirmation par email désactivée sur ce projet : connexion immédiate
+    await enterApp(data.session, pendingCompanyInfo);
+    return;
+  }
+
+  // Confirmation par email activée : on informe l'utilisateur et on revient à l'écran de connexion.
+  // Les infos entreprise saisies ici ne sont pas conservées dans ce cas (l'admin pourra les
+  // renseigner via Paramètres → Gestion de compte après la première connexion réelle).
+  success.textContent = "Compte créé ✓ Vérifiez votre boîte mail pour confirmer votre adresse, puis connectez-vous.";
+  success.style.display = 'block';
+  document.getElementById('signup-name').value = '';
+  document.getElementById('signup-password').value = '';
+  document.getElementById('signup-password-confirm').value = '';
+}
+
+async function handleLogin(e){
+  e.preventDefault();
+  const err = document.getElementById('login-error');
+  if(SUPABASE_URL.includes('VOTRE-PROJET') || SUPABASE_ANON_KEY.includes('VOTRE_CLE')){
+    err.textContent = "⚠️ Configuration Supabase manquante : remplacez SUPABASE_URL et SUPABASE_ANON_KEY en haut du fichier (section SUPABASE CONFIG) avec vos vraies valeurs, puis redéployez.";
+    err.classList.add('show');
+    return;
+  }
+  const email = document.getElementById('login-email').value.trim().toLowerCase();
+  const pass = document.getElementById('login-password').value;
+  const submitBtn = e.target.querySelector('button[type="submit"]');
+  submitBtn.disabled = true; submitBtn.textContent = 'Connexion...';
+  const { data, error } = await sb.auth.signInWithPassword({ email, password: pass });
+  submitBtn.disabled = false; submitBtn.textContent = 'Se connecter';
+  if(error){
+    err.textContent = "Email ou mot de passe incorrect. (" + error.message + ")";
+    err.classList.add('show');
+    const card = document.querySelector('.login-card');
+    card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
+    return;
+  }
+  err.classList.remove('show');
+  await enterApp(data.session);
+}
+
+async function handleForgotPassword(){
+  const email = document.getElementById('login-email').value.trim().toLowerCase();
+  if(!email){ toast('Saisissez votre email ci-dessus, puis cliquez de nouveau.'); return; }
+  const { error } = await sb.auth.resetPasswordForEmail(email);
+  toast(error ? "Impossible d'envoyer l'email pour le moment." : 'Email de réinitialisation envoyé ✓');
+}
+
+let companyProfile = null; // {name, addr, phone, email, ifu, rccm} — géré par l'administrateur
+
+async function loadCompanyProfile(){
+  const { data } = await sb.from('company_profile').select('*').eq('id', 1).maybeSingle();
+  if(data){
+    companyProfile = {
+      name: data.co_name || '', addr: data.co_addr || '', phone: data.co_phone || '',
+      email: data.co_email || '', ifu: data.co_ifu || '', rccm: data.co_rccm || ''
+    };
+  } else {
+    companyProfile = null;
+  }
+}
+
+async function enterApp(session, pendingCompanyInfo){
+  currentSession = session;
+  let name = session.user.user_metadata?.full_name || session.user.email;
+  let title = session.user.user_metadata?.title || '';
+  let role = 'Collaborateur';
+  let { data: profile } = await sb.from('profiles').select('full_name, role, title').eq('id', session.user.id).maybeSingle();
+  if(profile){
+    name = profile.full_name || name; role = profile.role || role; title = profile.title || title;
+  } else {
+    // Pas de profil existant (nouveau compte) : on en crée un par défaut.
+    await sb.from('profiles').insert({ id: session.user.id, full_name: name, title, role: 'Collaborateur' });
+  }
+  currentUser = { id: session.user.id, email: session.user.email, name, title, role };
+
+  await loadCompanyProfile();
+  // Si c'est le tout premier compte de l'agence (aucune fiche entreprise n'existe encore)
+  // et que des informations ont été saisies à l'inscription, on les enregistre.
+  if(!companyProfile && pendingCompanyInfo && pendingCompanyInfo.name){
+    await sb.from('company_profile').insert({
+      id: 1, co_name: pendingCompanyInfo.name, co_addr: pendingCompanyInfo.addr,
+      co_phone: pendingCompanyInfo.phone, co_email: pendingCompanyInfo.email,
+      co_ifu: pendingCompanyInfo.ifu, co_rccm: pendingCompanyInfo.rccm
+    });
+    await loadCompanyProfile();
+  }
+
+  document.getElementById('screen-login').classList.remove('active');
+  document.getElementById('app').classList.add('active');
+  await loadDocuments();
+  await loadSettingsFromDb();
+  showScreen('dashboard');
+}
+
+async function logout(){
+  await sb.auth.signOut();
+  currentUser = null; currentSession = null; invoices = [];
+  document.getElementById('app').classList.remove('active');
+  document.getElementById('screen-login').classList.add('active');
+  document.getElementById('login-email').value = '';
+  document.getElementById('login-password').value = '';
+  document.getElementById('login-error').classList.remove('show');
+  showAuthView('login');
+}
+
+/* ===================== SCREEN SWITCHING ===================== */
+function showScreen(name){
+  document.getElementById('screen-dashboard').classList.toggle('active', name==='dashboard');
+  document.getElementById('screen-invoice').classList.toggle('active', name==='invoice');
+  document.getElementById('screen-settings').classList.toggle('active', name==='settings');
+  updateTopbarActions(name);
+  if(name==='dashboard') renderDashboard();
+  if(name==='settings') renderCompanyPanel();
+}
+
+function updateTopbarActions(name){
+  const el = document.getElementById('topbar-actions');
+  if(name==='dashboard'){
+    el.innerHTML = `
+      <span class="top-greeting">Bonjour, <b>${escapeHtml(currentUser.name)}</b>${currentUser.title ? ' · ' + escapeHtml(currentUser.title) : ''} · ${escapeHtml(currentUser.role)}</span>
+      <button class="btn btn-ghost btn-icon" title="Paramètres" onclick="showScreen('settings')">⚙️</button>
+      <button class="btn btn-ghost" onclick="logout()">Déconnexion</button>`;
+  } else if(name==='settings'){
+    el.innerHTML = `<button class="btn btn-ghost" onclick="showScreen('dashboard')">← Tableau de bord</button>`;
+  } else {
+    const payBtn = currentDocType==='Facture'
+      ? `<button class="btn btn-save" onclick="payWithFedaPay()">💳 Payer via Mobile Money</button>`
+      : '';
+    el.innerHTML = `
+      <button class="btn btn-ghost" onclick="showScreen('dashboard')">← Tableau de bord</button>
+      <button class="btn btn-ghost btn-icon" title="Paramètres" onclick="showScreen('settings')">⚙️</button>
+      <button class="btn btn-ghost" onclick="window.print()">🖨️ Imprimer</button>
+      ${payBtn}
+      <button class="btn btn-save" onclick="saveInvoice()">💾 Enregistrer</button>
+      <button class="btn btn-primary" onclick="downloadPDF()">⬇ Télécharger le PDF</button>`;
+  }
+}
+
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(()=>t.classList.remove('show'), 2400);
+}
+
+/* ===================== INVOICE FORM (items) ===================== */
+let items = [{id:1, designation:'Prestation de service', qty:1, pu:0}];
+let itemSeq = 2;
+
+function toggleSection(id){ document.getElementById(id).classList.toggle('collapsed'); }
+
+function fmt(n){ n = Math.round(n||0); return n.toLocaleString('fr-FR').replace(/\u202f|,/g,' ') + ' FCFA'; }
+function fmtNum(n){ n = Math.round(n||0); return n.toLocaleString('fr-FR').replace(/\u202f|,/g,' '); }
+
+function addItem(){ items.push({id:itemSeq++, designation:'', qty:1, pu:0}); renderItemsForm(); render(); }
+function removeItem(id){
+  items = items.filter(i=>i.id!==id);
+  if(items.length===0){ items.push({id:itemSeq++, designation:'', qty:1, pu:0}); }
+  renderItemsForm(); render();
+}
+function updateItem(id, field, value){
+  const it = items.find(i=>i.id===id);
+  if(!it) return;
+  it[field] = (field==='designation') ? value : parseFloat(value)||0;
+  render();
+}
+function renderItemsForm(){
+  const body = document.getElementById('items-body');
+  body.innerHTML = '';
+  items.forEach(it=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><input type="text" placeholder="Désignation" value="${escapeAttr(it.designation)}" oninput="updateItem(${it.id},'designation',this.value)"></td>
+      <td class="qty"><input type="number" min="0" step="1" value="${it.qty}" oninput="updateItem(${it.id},'qty',this.value)"></td>
+      <td class="pu"><input type="number" min="0" step="1" value="${it.pu}" oninput="updateItem(${it.id},'pu',this.value)"></td>
+      <td class="amt">${fmtNum(it.qty*it.pu)}</td>
+      <td class="rm"><button class="rm-btn" onclick="removeItem(${it.id})">✕</button></td>`;
+    body.appendChild(tr);
+  });
+}
+function escapeAttr(s){ return (s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+function escapeHtml(s){ return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function getAibRate(){ const el = document.querySelector('input[name="aib"]:checked'); return el ? parseFloat(el.value) : 0; }
+function fmtDate(iso){ if(!iso) return '—'; const [y,m,d] = iso.split('-'); return `${d}/${m}/${y}`; }
+function monthLabel(iso){
+  const months=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
+  const [y,m] = iso.split('-'); return months[parseInt(m,10)-1] + ' ' + y;
+}
+const STATUS_CLASS = {
+  'Brouillon':'draft','Envoyée':'sent','Payée':'paid','En retard':'late',
+  'Envoyé':'sent','Accepté':'paid','Refusé':'late','Expiré':'draft',
+  'Émis':'sent','Appliqué':'paid','Remboursé':'paid',
+  'Préparé':'draft','En cours de livraison':'sent','Livré':'paid'
+};
+
+const DOC_CONFIG = {
+  Facture: {
+    label:'Facture', prefix:'FACT',
+    statuses:['Brouillon','Envoyée','Payée','En retard'],
+    showTax:true, showAib:true, showTotals:true,
+    netLabel:'Net à payer', dueLabel:'Échéance', emittedLabel:'Émise le',
+    signLabel:'Cachet & signature', extra:null,
+    legal:(d)=>"Facture soumise à la réglementation en vigueur en République du Bénin. TVA au taux de 18% conformément au Code Général des Impôts. La retenue AIB, le cas échéant, est opérée par le client lors du règlement et reversée à la Direction Générale des Impôts."
+  },
+  Devis: {
+    label:'Devis', prefix:'DEVIS',
+    statuses:['Brouillon','Envoyé','Accepté','Refusé','Expiré'],
+    showTax:true, showAib:false, showTotals:true,
+    netLabel:'Montant total estimé', dueLabel:"Valable jusqu'au", emittedLabel:'Établi le',
+    signLabel:'Bon pour accord — date et signature', extra:null,
+    legal:(d)=>`Ce devis est valable jusqu'au ${fmtDate(d.invDue)} et ne constitue pas une facture. Les tarifs indiqués sont susceptibles d'évoluer passé ce délai. La TVA affichée est indicative ; l'éventuelle retenue AIB ne s'applique qu'au règlement d'une facture.`
+  },
+  Avoir: {
+    label:'Avoir', prefix:'AVOIR',
+    statuses:['Émis','Appliqué','Remboursé'],
+    showTax:true, showAib:false, showTotals:true,
+    netLabel:'Montant total à créditer', dueLabel:'Date', emittedLabel:'Émis le',
+    signLabel:'Cachet & signature', extra:'origin',
+    legal:(d)=>`Avoir émis en correction de la facture référencée ci-dessus, conformément à la réglementation en vigueur en République du Bénin. Ce document vaut annulation ou réduction partielle du montant initialement facturé.`
+  },
+  BonLivraison: {
+    label:'Bon de livraison', prefix:'BL',
+    statuses:['Préparé','En cours de livraison','Livré','Refusé'],
+    showTax:false, showAib:false, showTotals:false,
+    netLabel:null, dueLabel:'Date de livraison prévue', emittedLabel:'Préparé le',
+    signLabel:'Signature du réceptionnaire', extra:'delivery',
+    legal:(d)=>"Bon de livraison à faire signer par le réceptionnaire à la réception des marchandises. Ce document ne constitue pas une facture."
+  },
+  Recu: {
+    label:'Reçu', prefix:'RECU',
+    statuses:['Émis'],
+    showTax:false, showAib:false, showTotals:true,
+    netLabel:'Montant reçu', dueLabel:'Date', emittedLabel:'Reçu le',
+    signLabel:'Signature', extra:'payment',
+    legal:(d)=>"Reçu attestant la réception du paiement indiqué ci-dessus, en règlement total ou partiel de la facture référencée."
+  }
+};
+const DOC_TYPES = Object.keys(DOC_CONFIG);
+const STATUS_OPTIONS = Object.fromEntries(DOC_TYPES.map(t=>[t, DOC_CONFIG[t].statuses]));
+
+let currentDocType = 'Facture';
+
+function updateStatusOptions(type, keepValue){
+  const sel = document.getElementById('inv-status');
+  const prev = keepValue || sel.value;
+  sel.innerHTML = STATUS_OPTIONS[type].map(s=>`<option value="${s}">${s}</option>`).join('');
+  sel.value = STATUS_OPTIONS[type].includes(prev) ? prev : STATUS_OPTIONS[type][0];
+}
+
+function updateEditorForDocType(type, keepStatus){
+  currentDocType = type;
+  const cfg = DOC_CONFIG[type];
+  document.getElementById('sec-meta-title').textContent = 'Détails — ' + cfg.label;
+  document.getElementById('due-date-label').textContent = cfg.dueLabel;
+  document.getElementById('aib-block').style.display = cfg.showAib ? '' : 'none';
+  document.getElementById('devis-note').style.display = (cfg.showTax && !cfg.showAib) ? 'block' : 'none';
+  if(!cfg.showAib){ document.querySelector('input[name="aib"][value="0"]').checked = true; }
+
+  // Champs additionnels propres à certains types de documents
+  ['extra-origin','extra-delivery','extra-payment'].forEach(id=> document.getElementById(id).style.display = 'none');
+  if(cfg.extra){ document.getElementById('extra-'+cfg.extra).style.display = ''; }
+
+  updateStatusOptions(type, keepStatus);
+}
+
+let qrCodeObj = null;
+
+/* ===================== SIGNATURE ÉLECTRONIQUE ===================== */
+let signatureDataUrl = null;
+let sigDrawing = false;
+let sigHasStroke = false;
+
+let signaturePadAvailable = true;
+
+function initSignaturePad(){
+  const canvas = document.getElementById('signature-pad');
+  let ctx = null;
+  try { ctx = canvas.getContext('2d'); } catch(e){ ctx = null; }
+  if(!ctx){
+    signaturePadAvailable = false;
+    console.warn('Pavé de signature indisponible (Canvas bloqué par le navigateur ou une extension) — fonctionnalité désactivée sans impact sur le reste de l\'application.');
+    canvas.style.display = 'none';
+    const notice = document.createElement('p');
+    notice.className = 'settings-note locked';
+    notice.textContent = "✋ La signature électronique est indisponible sur ce navigateur (souvent bloquée par un bloqueur de publicité ou un mode de confidentialité). Le reste de l'application fonctionne normalement.";
+    canvas.parentNode.appendChild(notice);
+    return;
+  }
+  ctx.lineWidth = 2.2;
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#15231D';
+
+  function pos(e){
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width, scaleY = canvas.height / rect.height;
+    const cx = (e.touches ? e.touches[0].clientX : e.clientX) - rect.left;
+    const cy = (e.touches ? e.touches[0].clientY : e.clientY) - rect.top;
+    return { x: cx*scaleX, y: cy*scaleY };
+  }
+  function start(e){ e.preventDefault(); sigDrawing = true; sigHasStroke = true; const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); }
+  function move(e){ if(!sigDrawing) return; e.preventDefault(); const p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); }
+  function end(){
+    if(!sigDrawing) return;
+    sigDrawing = false;
+    signatureDataUrl = sigHasStroke ? canvas.toDataURL('image/png') : null;
+    render();
+  }
+  canvas.addEventListener('mousedown', start);
+  canvas.addEventListener('mousemove', move);
+  window.addEventListener('mouseup', end);
+  canvas.addEventListener('touchstart', start, {passive:false});
+  canvas.addEventListener('touchmove', move, {passive:false});
+  canvas.addEventListener('touchend', end);
+}
+
+function clearSignature(){
+  signatureDataUrl = null;
+  sigHasStroke = false;
+  if(!signaturePadAvailable) return;
+  const canvas = document.getElementById('signature-pad');
+  try {
+    const ctx = canvas.getContext('2d');
+    if(ctx) ctx.clearRect(0,0,canvas.width,canvas.height);
+  } catch(e){ /* navigateur sans support Canvas : rien à effacer */ }
+  render();
+}
+
+function restoreSignature(dataUrl){
+  signatureDataUrl = dataUrl || null;
+  sigHasStroke = !!dataUrl;
+  if(!signaturePadAvailable) return;
+  const canvas = document.getElementById('signature-pad');
+  let ctx = null;
+  try { ctx = canvas.getContext('2d'); } catch(e){ ctx = null; }
+  if(!ctx) return;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  if(dataUrl){
+    const img = new Image();
+    img.onload = ()=> ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    img.src = dataUrl;
+  }
+}
+
+function render(){
+  document.querySelectorAll('.aib-opt').forEach(opt=>{
+    const radio = opt.querySelector('input');
+    opt.classList.toggle('active', radio.checked);
+  });
+
+  const coName = document.getElementById('co-name').value || 'Entreprise';
+  const coAddr = document.getElementById('co-addr').value;
+  const coPhone = document.getElementById('co-phone').value;
+  const coEmail = document.getElementById('co-email').value;
+  const coIfu = document.getElementById('co-ifu').value;
+  const coRccm = document.getElementById('co-rccm').value;
+
+  const clName = document.getElementById('cl-name').value || 'Client';
+  const clAddr = document.getElementById('cl-addr').value;
+  const clPhone = document.getElementById('cl-phone').value;
+  const clIfu = document.getElementById('cl-ifu').value;
+
+  const invNum = document.getElementById('inv-num').value || '—';
+  const invDate = document.getElementById('inv-date').value;
+  const invDue = document.getElementById('inv-due').value;
+  const status = document.getElementById('inv-status').value;
+
+  const tvaOn = document.getElementById('tva-on').checked;
+  const aibRate = getAibRate();
+
+  const logoEl = document.getElementById('pv-logo');
+  if(settings.logoDataUrl){ logoEl.src = settings.logoDataUrl; logoEl.style.display='block'; }
+  else { logoEl.style.display='none'; }
+  const nameEl = document.getElementById('pv-co-name');
+  nameEl.style.display = settings.showIssuerName ? '' : 'none';
+  const fmEl = document.getElementById('pv-footer-msg');
+  if(settings.footerMessage && settings.footerMessage.trim()){ fmEl.style.display='block'; fmEl.textContent = settings.footerMessage; }
+  else { fmEl.style.display='none'; }
+
+  document.getElementById('pv-co-name').textContent = coName;
+  document.getElementById('pv-co-addr').textContent = coAddr;
+  document.getElementById('pv-co-contact').textContent = [coPhone, coEmail].filter(Boolean).join(' · ');
+  document.getElementById('pv-co-ids').textContent = [coIfu?('IFU: '+coIfu):'', coRccm?('RCCM: '+coRccm):''].filter(Boolean).join(' · ');
+
+  const cfg = DOC_CONFIG[currentDocType];
+  document.getElementById('pv-doctype').textContent = cfg.label;
+  document.getElementById('pv-inv-num').textContent = 'N° ' + invNum;
+  document.getElementById('pv-dates').textContent = `${cfg.emittedLabel} ${fmtDate(invDate)}  ·  ${cfg.dueLabel} ${fmtDate(invDue)}`;
+  document.getElementById('pv-status').innerHTML = `<span class="badge ${STATUS_CLASS[status]}">${status}</span>`;
+
+  document.getElementById('pv-party-co-name').textContent = coName;
+  document.getElementById('pv-party-co-addr').textContent = coAddr;
+  document.getElementById('pv-party-cl-name').textContent = clName;
+  document.getElementById('pv-party-cl-addr').textContent = [clAddr, clPhone, clIfu?('IFU: '+clIfu):''].filter(Boolean).join(' — ');
+
+  // Bloc d'information additionnelle propre au type de document
+  const originRef = document.getElementById('extra-origin-ref').value;
+  const deliveryAddr = document.getElementById('extra-delivery-addr').value;
+  const paymentMethod = document.getElementById('extra-payment-method').value;
+  const paymentRef = document.getElementById('extra-payment-ref').value;
+  const extraEl = document.getElementById('pv-extra-info');
+  if(cfg.extra==='origin' && originRef){
+    extraEl.style.display=''; extraEl.innerHTML = `<b>Facture d'origine</b><br>${escapeHtml(originRef)}`;
+  } else if(cfg.extra==='delivery' && deliveryAddr){
+    extraEl.style.display=''; extraEl.innerHTML = `<b>Adresse de livraison</b><br>${escapeHtml(deliveryAddr)}`;
+  } else if(cfg.extra==='payment'){
+    extraEl.style.display=''; extraEl.innerHTML = `<b>Mode de paiement</b> ${escapeHtml(paymentMethod)}` + (paymentRef?`<br><b>Facture réglée</b> ${escapeHtml(paymentRef)}`:'');
+  } else {
+    extraEl.style.display='none';
+  }
+
+  const tbody = document.getElementById('pv-items');
+  tbody.innerHTML = '';
+  let totalHT = 0;
+  items.forEach(it=>{
+    const amt = it.qty*it.pu;
+    totalHT += amt;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${escapeHtml(it.designation)||'—'}</td><td class="num">${fmtNum(it.qty)}</td><td class="num">${fmtNum(it.pu)}</td><td class="num">${fmtNum(amt)}</td>`;
+    tbody.appendChild(tr);
+  });
+
+  const effAibRate = cfg.showAib ? aibRate : 0;
+  const tva = (cfg.showTax && tvaOn) ? totalHT*0.18 : 0;
+  const ttc = totalHT + tva;
+  const aib = totalHT * (effAibRate/100);
+  const net = ttc - aib;
+
+  const totalsBlock = document.querySelector('.inv-totals');
+  if(cfg.showTotals){
+    totalsBlock.style.display = '';
+    document.getElementById('pv-ht').textContent = fmt(totalHT);
+    document.getElementById('pv-tva-label').textContent = !cfg.showTax ? 'TVA' : (tvaOn ? 'TVA (18%)' : 'TVA (non assujetti)');
+    document.getElementById('pv-tva').textContent = fmt(tva);
+    document.getElementById('pv-ttc').textContent = fmt(ttc);
+    const tvaRow = document.getElementById('pv-tva-row');
+    tvaRow.style.display = cfg.showTax ? '' : 'none';
+    document.getElementById('pv-ttc').closest('tr').style.display = cfg.showTax ? '' : 'none';
+
+    const aibRow = document.getElementById('pv-aib-row');
+    if(effAibRate>0){
+      aibRow.style.display='';
+      document.getElementById('pv-aib-label').textContent = `Retenue AIB (${effAibRate}%)`;
+      document.getElementById('pv-aib').textContent = '- ' + fmt(aib);
+    } else { aibRow.style.display='none'; }
+    document.getElementById('pv-net-label').textContent = cfg.netLabel || 'Total';
+    document.getElementById('pv-net').textContent = fmt(net);
+  } else {
+    totalsBlock.style.display = 'none';
+  }
+
+  document.getElementById('pv-legal').textContent = cfg.legal({invDue});
+  document.getElementById('pv-signlabel').textContent = cfg.signLabel;
+
+  const sigImg = document.getElementById('pv-signature-img');
+  const sigPlaceholder = document.getElementById('pv-signature-placeholder');
+  if(signatureDataUrl){ sigImg.src = signatureDataUrl; sigImg.style.display='block'; sigPlaceholder.style.display='none'; }
+  else { sigImg.style.display='none'; sigPlaceholder.style.display='block'; }
+
+  const qrPayload = `${cfg.label.toUpperCase()} ${invNum}\n${coName} -> ${clName}\nDate: ${fmtDate(invDate)}\n${(cfg.netLabel||'Total')}: ${fmtNum(net)} FCFA`;
+  const qrDiv = document.getElementById('qrcode');
+  qrDiv.innerHTML = '';
+  qrCodeObj = new QRCode(qrDiv, {
+    text: qrPayload, width:104, height:104,
+    colorDark:'#15231D', colorLight:'#FBF8F2', correctLevel: QRCode.CorrectLevel.M
+  });
+
+  return {
+    coName,coAddr,coPhone,coEmail,coIfu,coRccm,clName,clAddr,clPhone,clIfu,invNum,invDate,invDue,status,
+    tvaOn,aibRate:effAibRate,totalHT,tva,ttc,aib,net,docType:currentDocType,
+    extra:{originRef, deliveryAddr, paymentMethod, paymentRef}
+  };
+}
+
+/* ===================== INVOICES (dashboard data) ===================== */
+let invoices = [];
+let currentInvoiceId = null;
+
+function nextDocNumber(type){
+  const year = new Date().getFullYear();
+  const prefix = DOC_CONFIG[type].prefix;
+  const countOfType = invoices.filter(i=>(i.docType||'Facture')===type).length;
+  const seq = (countOfType+1).toString().padStart(4,'0');
+  return `${prefix}-${year}-${seq}`;
+}
+
+function newDocument(type){
+  currentInvoiceId = null;
+  updateEditorForDocType(type, 'Brouillon');
+  if(companyProfile){
+    document.getElementById('co-name').value = companyProfile.name;
+    document.getElementById('co-addr').value = companyProfile.addr;
+    document.getElementById('co-phone').value = companyProfile.phone;
+    document.getElementById('co-email').value = companyProfile.email;
+    document.getElementById('co-ifu').value = companyProfile.ifu;
+    document.getElementById('co-rccm').value = companyProfile.rccm;
+  }
+  document.getElementById('cl-name').value = '';
+  document.getElementById('cl-addr').value = '';
+  document.getElementById('cl-phone').value = '';
+  document.getElementById('cl-ifu').value = '';
+  document.getElementById('extra-origin-ref').value = '';
+  document.getElementById('extra-delivery-addr').value = '';
+  document.getElementById('extra-payment-method').value = 'Espèces';
+  document.getElementById('extra-payment-ref').value = '';
+  clearSignature();
+  const today = new Date();
+  const due = new Date(today.getTime() + 15*24*3600*1000);
+  const iso = d => d.toISOString().slice(0,10);
+  document.getElementById('inv-num').value = nextDocNumber(type);
+  document.getElementById('inv-date').value = iso(today);
+  document.getElementById('inv-due').value = iso(due);
+  document.getElementById('tva-on').checked = true;
+  document.querySelector('input[name="aib"][value="0"]').checked = true;
+  items = [{id:itemSeq++, designation:'', qty:1, pu:0}];
+  renderItemsForm();
+  render();
+  showScreen('invoice');
+}
+function newInvoice(){ newDocument('Facture'); }
+function newDevis(){ newDocument('Devis'); }
+
+function openInvoice(id){
+  const inv = invoices.find(i=>i.id===id);
+  if(!inv) return;
+  currentInvoiceId = id;
+  updateEditorForDocType(inv.docType || 'Facture', inv.status);
+  const s = inv.snapshot;
+  document.getElementById('co-name').value = s.co.name;
+  document.getElementById('co-addr').value = s.co.addr;
+  document.getElementById('co-phone').value = s.co.phone;
+  document.getElementById('co-email').value = s.co.email;
+  document.getElementById('co-ifu').value = s.co.ifu;
+  document.getElementById('co-rccm').value = s.co.rccm;
+  document.getElementById('cl-name').value = s.cl.name;
+  document.getElementById('cl-addr').value = s.cl.addr;
+  document.getElementById('cl-phone').value = s.cl.phone;
+  document.getElementById('cl-ifu').value = s.cl.ifu;
+  document.getElementById('inv-num').value = inv.invNum;
+  document.getElementById('inv-date').value = inv.invDate;
+  document.getElementById('inv-due').value = inv.invDue;
+  document.getElementById('inv-status').value = inv.status;
+  document.getElementById('tva-on').checked = inv.tvaOn;
+  document.querySelector(`input[name="aib"][value="${inv.aibRate}"]`).checked = true;
+  const ex = s.extra || {};
+  document.getElementById('extra-origin-ref').value = ex.originRef || '';
+  document.getElementById('extra-delivery-addr').value = ex.deliveryAddr || '';
+  document.getElementById('extra-payment-method').value = ex.paymentMethod || 'Espèces';
+  document.getElementById('extra-payment-ref').value = ex.paymentRef || '';
+  restoreSignature(s.signature || null);
+  items = s.items.map(i=>({id:itemSeq++, designation:i.designation, qty:i.qty, pu:i.pu}));
+  renderItemsForm();
+  render();
+  showScreen('invoice');
+}
+
+function convertToInvoice(id, evt){
+  if(evt) evt.stopPropagation();
+  const src = invoices.find(i=>i.id===id);
+  if(!src) return;
+  currentInvoiceId = null;
+  updateEditorForDocType('Facture', 'Brouillon');
+  const s = src.snapshot;
+  document.getElementById('co-name').value = s.co.name;
+  document.getElementById('co-addr').value = s.co.addr;
+  document.getElementById('co-phone').value = s.co.phone;
+  document.getElementById('co-email').value = s.co.email;
+  document.getElementById('co-ifu').value = s.co.ifu;
+  document.getElementById('co-rccm').value = s.co.rccm;
+  document.getElementById('cl-name').value = s.cl.name;
+  document.getElementById('cl-addr').value = s.cl.addr;
+  document.getElementById('cl-phone').value = s.cl.phone;
+  document.getElementById('cl-ifu').value = s.cl.ifu;
+  const today = new Date();
+  const due = new Date(today.getTime() + 15*24*3600*1000);
+  const iso = d => d.toISOString().slice(0,10);
+  document.getElementById('inv-num').value = nextDocNumber('Facture');
+  document.getElementById('inv-date').value = iso(today);
+  document.getElementById('inv-due').value = iso(due);
+  document.getElementById('tva-on').checked = src.tvaOn;
+  document.querySelector('input[name="aib"][value="0"]').checked = true;
+  document.getElementById('extra-origin-ref').value = '';
+  document.getElementById('extra-delivery-addr').value = '';
+  document.getElementById('extra-payment-method').value = 'Espèces';
+  document.getElementById('extra-payment-ref').value = '';
+  restoreSignature(s.signature || null);
+  items = s.items.map(i=>({id:itemSeq++, designation:i.designation, qty:i.qty, pu:i.pu}));
+  renderItemsForm();
+  render();
+  showScreen('invoice');
+  toast('Devis transformé en facture — pensez à l\'enregistrer');
+}
+
+async function loadDocuments(){
+  const { data, error } = await sb.from('documents').select('*').eq('user_id', currentUser.id).order('inv_date', {ascending:false});
+  if(error){ toast('Erreur de chargement des documents'); invoices = []; return; }
+  invoices = (data||[]).map(row=>({
+    id: row.id, docType: row.doc_type, invNum: row.inv_num, clName: row.cl_name,
+    invDate: row.inv_date, invDue: row.inv_due, status: row.status, tvaOn: row.tva_on,
+    aibRate: row.aib_rate, totalHT: row.total_ht, tva: row.tva, ttc: row.ttc, aib: row.aib,
+    net: row.net, snapshot: row.snapshot
+  }));
+}
+
+async function saveInvoice(){
+  const data = render();
+  const id = currentInvoiceId || (crypto.randomUUID ? crypto.randomUUID() : 'doc_' + Date.now());
+  const row = {
+    id, user_id: currentUser.id, doc_type: currentDocType,
+    inv_num: data.invNum, cl_name: data.clName, inv_date: data.invDate, inv_due: data.invDue,
+    status: data.status, tva_on: data.tvaOn, aib_rate: data.aibRate,
+    total_ht: data.totalHT, tva: data.tva, ttc: data.ttc, aib: data.aib, net: data.net,
+    snapshot: {
+      co:{name:data.coName, addr:data.coAddr, phone:data.coPhone, email:data.coEmail, ifu:data.coIfu, rccm:data.coRccm},
+      cl:{name:data.clName, addr:data.clAddr, phone:data.clPhone, ifu:data.clIfu},
+      items: items.map(i=>({designation:i.designation, qty:i.qty, pu:i.pu})),
+      extra: data.extra,
+      signature: signatureDataUrl
+    }
+  };
+  const { error } = await sb.from('documents').upsert(row);
+  if(error){ toast("Échec de l'enregistrement — réessayez"); return; }
+  currentInvoiceId = id;
+  await loadDocuments();
+  toast(DOC_CONFIG[currentDocType].label + ' enregistré(e) ✓');
+}
+
+async function deleteInvoice(id, evt){
+  evt.stopPropagation();
+  if(!confirm('Supprimer ce document ?')) return;
+  const { error } = await sb.from('documents').delete().eq('id', id).eq('user_id', currentUser.id);
+  if(error){ toast('Échec de la suppression'); return; }
+  await loadDocuments();
+  renderDashboard();
+  toast('Document supprimé');
+}
+
+/* ===================== DASHBOARD RENDER ===================== */
+function renderDashboard(){
+  const factures = invoices.filter(i=>(i.docType||'Facture')==='Facture');
+  const devisList = invoices.filter(i=>i.docType==='Devis');
+  const count = factures.length;
+  const sumTTC = factures.reduce((s,i)=>s+i.ttc,0);
+  const sumAIB = factures.reduce((s,i)=>s+i.aib,0);
+  const sumNetDue = factures.filter(i=>i.status!=='Payée').reduce((s,i)=>s+i.net,0);
+
+  document.getElementById('kpi-count').textContent = count;
+  document.getElementById('kpi-devis').textContent = devisList.length;
+  document.getElementById('kpi-ttc').textContent = fmt(sumTTC);
+  document.getElementById('kpi-aib').textContent = fmt(sumAIB);
+  document.getElementById('kpi-net').textContent = fmt(sumNetDue);
+
+  // chart: group factures by month (devis excluded — non-committed revenue)
+  const chartArea = document.getElementById('chart-area');
+  if(count===0){
+    chartArea.innerHTML = '<div class="chart-empty">Les statistiques apparaîtront ici dès que vous aurez enregistré des factures.</div>';
+  } else {
+    const byMonth = {};
+    factures.forEach(i=>{
+      const key = (i.invDate||'').slice(0,7);
+      byMonth[key] = (byMonth[key]||0) + i.ttc;
+    });
+    const keys = Object.keys(byMonth).sort().slice(-6);
+    const max = Math.max(...keys.map(k=>byMonth[k]), 1);
+    chartArea.innerHTML = `<div class="chart-bars">${keys.map(k=>`
+      <div class="chart-col">
+        <span class="c-val">${fmtNum(byMonth[k])}</span>
+        <div class="chart-bar" style="height:${Math.max(4,(byMonth[k]/max)*100)}%;"></div>
+        <span class="c-label">${monthLabel(k+'-01')}</span>
+      </div>`).join('')}</div>`;
+  }
+
+  // documents table (factures + devis)
+  const invArea = document.getElementById('invoices-area');
+  if(invoices.length===0){
+    invArea.innerHTML = `<div class="empty-state">
+      <div class="es-icon">🧾</div>
+      <p>Aucun document pour l'instant.</p>
+      <button class="btn btn-primary" onclick="newInvoice()">Créer votre première facture</button>
+    </div>`;
+  } else {
+    const sorted = [...invoices].sort((a,b)=> (b.invDate||'').localeCompare(a.invDate||''));
+    invArea.innerHTML = `
+      <table class="dash-table">
+        <thead><tr><th>Type</th><th>Numéro</th><th>Client</th><th>Date</th><th>Statut</th><th style="text-align:right;">TTC</th><th style="text-align:right;">Montant</th><th></th></tr></thead>
+        <tbody>
+          ${sorted.map(inv=>{
+            const type = inv.docType || 'Facture';
+            const typeClass = 'doctype-' + type.toLowerCase();
+            const typeLabel = (DOC_CONFIG[type] || DOC_CONFIG.Facture).label;
+            return `
+            <tr onclick="openInvoice('${inv.id}')" style="cursor:pointer;">
+              <td><span class="badge ${typeClass}">${typeLabel}</span></td>
+              <td>${escapeHtml(inv.invNum)}</td>
+              <td>${escapeHtml(inv.clName)}</td>
+              <td>${fmtDate(inv.invDate)}</td>
+              <td><span class="badge ${STATUS_CLASS[inv.status]}">${inv.status}</span></td>
+              <td class="num">${fmt(inv.ttc)}</td>
+              <td class="num">${fmt(inv.net)}</td>
+              <td>
+                <div class="row-actions">
+                  <button class="icon-btn" title="Voir / Modifier" onclick="event.stopPropagation();openInvoice('${inv.id}')">✎</button>
+                  ${type==='Devis' ? `<button class="icon-btn" title="Transformer en facture" onclick="convertToInvoice('${inv.id}', event)">➜🧾</button>` : ''}
+                  <button class="icon-btn danger" title="Supprimer" onclick="deleteInvoice('${inv.id}', event)">🗑</button>
+                </div>
+              </td>
+            </tr>`;}).join('')}
+        </tbody>
+      </table>`;
+  }
+}
+
+/* ===================== PDF EXPORT ===================== */
+async function downloadPDF(){
+  const data = render();
+  await new Promise(r=>setTimeout(r,120));
+
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({unit:'mm', format:'a4'});
+  const pageW = 210, margin = 16;
+  let y = 18;
+  const ink='#15231D', muted='#726B5A', emerald=settings.colorPrimary, emeraldDark=darken(settings.colorPrimary,0.3), gold=settings.colorAccent, danger='#AE4430', line='#DCD3BC';
+
+  let logoBottom = 0;
+  if(settings.logoDataUrl && settings.logoDims){
+    const maxW=32, maxH=16;
+    let lw=maxW, lh=lw*settings.logoDims.h/settings.logoDims.w;
+    if(lh>maxH){ lh=maxH; lw=lh*settings.logoDims.w/settings.logoDims.h; }
+    doc.addImage(settings.logoDataUrl, margin, 10, lw, lh);
+    logoBottom = 10+lh+4;
+  }
+  y = Math.max(y, logoBottom);
+
+  if(settings.showIssuerName){
+    doc.setTextColor(ink); doc.setFont('helvetica','bold'); doc.setFontSize(17);
+    doc.text(data.coName, margin, y);
+    y += 6;
+  }
+  doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(muted);
+  const addrLines = doc.splitTextToSize(data.coAddr || '', 90);
+  doc.text(addrLines, margin, y); y += addrLines.length*4.2;
+  const contact = [data.coPhone, data.coEmail].filter(Boolean).join('  ·  ');
+  if(contact){ doc.text(contact, margin, y); y+=4.2; }
+  const ids = [data.coIfu?('IFU: '+data.coIfu):'', data.coRccm?('RCCM: '+data.coRccm):''].filter(Boolean).join('  ·  ');
+  if(ids){ doc.text(ids, margin, y); y+=4.2; }
+
+  const cfg = DOC_CONFIG[data.docType] || DOC_CONFIG.Facture;
+  doc.setFont('times','italic'); doc.setFontSize(22); doc.setTextColor(emerald);
+  doc.text(cfg.label, pageW-margin, 22, {align:'right'});
+  doc.setFont('courier','normal'); doc.setFontSize(11); doc.setTextColor(ink);
+  doc.text('N° ' + data.invNum, pageW-margin, 29, {align:'right'});
+  doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(muted);
+  doc.text(`${cfg.emittedLabel} ${fmtDate(data.invDate)}`, pageW-margin, 35, {align:'right'});
+  doc.text(`${cfg.dueLabel} ${fmtDate(data.invDue)}`, pageW-margin, 40, {align:'right'});
+  doc.setFont('helvetica','bold'); doc.setFontSize(9);
+  const okStatuses = ['Payée','Accepté','Livré','Remboursé'], badStatuses = ['En retard','Refusé'];
+  doc.setTextColor(okStatuses.includes(data.status)?emerald:(badStatuses.includes(data.status)?danger:muted));
+  doc.text(`[${data.status}]`, pageW-margin, 45, {align:'right'});
+
+  y = Math.max(y, 44) + 6;
+  doc.setDrawColor(ink); doc.setLineWidth(0.6);
+  doc.line(margin, y, pageW-margin, y);
+  y += 9;
+
+  const colW = (pageW - margin*2 - 8)/2;
+  const boxY = y;
+  doc.setDrawColor(line); doc.setLineWidth(0.2);
+  doc.roundedRect(margin, boxY, colW, 24, 2, 2);
+  doc.roundedRect(margin+colW+8, boxY, colW, 24, 2, 2);
+  doc.setFontSize(8); doc.setTextColor(gold); doc.setFont('helvetica','bold');
+  doc.text('FACTURÉ PAR', margin+4, boxY+6);
+  doc.text('FACTURÉ À', margin+colW+12, boxY+6);
+  doc.setFontSize(10); doc.setTextColor(ink); doc.setFont('helvetica','bold');
+  doc.text(data.coName, margin+4, boxY+12);
+  doc.text(data.clName || 'Client', margin+colW+12, boxY+12);
+  doc.setFontSize(8.5); doc.setTextColor(muted); doc.setFont('helvetica','normal');
+  doc.text(doc.splitTextToSize(data.coAddr||'', colW-8), margin+4, boxY+17);
+  const clInfo = [data.clAddr, data.clPhone, data.clIfu?('IFU: '+data.clIfu):''].filter(Boolean).join(' — ');
+  doc.text(doc.splitTextToSize(clInfo||'—', colW-8), margin+colW+12, boxY+17);
+
+  y = boxY + 24 + 10;
+
+  const colQty = pageW-margin-70, colPU = pageW-margin-48, colAmt = pageW-margin;
+  doc.setFillColor(21,35,29);
+  doc.rect(margin, y, pageW-margin*2, 8, 'F');
+  doc.setFontSize(8.5); doc.setTextColor('#FBF8F2'); doc.setFont('helvetica','bold');
+  doc.text('DÉSIGNATION', margin+3, y+5.5);
+  doc.text('QTÉ', colQty, y+5.5, {align:'right'});
+  doc.text('P.U. (FCFA)', colPU, y+5.5, {align:'right'});
+  doc.text('MONTANT (FCFA)', colAmt-3, y+5.5, {align:'right'});
+  y += 8;
+
+  doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(ink);
+  items.forEach((it, idx)=>{
+    const rowH = 7.5;
+    if(idx%2===1){ doc.setFillColor(245,241,230); doc.rect(margin, y, pageW-margin*2, rowH, 'F'); }
+    doc.text(doc.splitTextToSize(it.designation||'—', colQty-margin-6), margin+3, y+5);
+    doc.text(fmtNum(it.qty), colQty, y+5, {align:'right'});
+    doc.text(fmtNum(it.pu), colPU, y+5, {align:'right'});
+    doc.text(fmtNum(it.qty*it.pu), colAmt-3, y+5, {align:'right'});
+    y += rowH;
+  });
+  doc.setDrawColor(line); doc.line(margin, y, pageW-margin, y);
+  y += 8;
+
+  const qrCanvas = document.querySelector('#qrcode canvas');
+  const qrY = y;
+  if(qrCanvas){
+    const qrImg = qrCanvas.toDataURL('image/png');
+    doc.setDrawColor(line); doc.setLineDashPattern([1,1],0);
+    doc.circle(margin+21, qrY+21, 22);
+    doc.setLineDashPattern([],0);
+    doc.addImage(qrImg, 'PNG', margin+6, qrY+6, 30, 30);
+    doc.setFontSize(7.5); doc.setTextColor(muted);
+    doc.text("Scannez pour vérifier l'authenticité", margin+21, qrY+48, {align:'center', maxWidth:38});
+  }
+
+  const totX0 = pageW-margin-80, totX1 = pageW-margin;
+  let ty = qrY + 4;
+  function totalLine(label, value, opts={}){
+    doc.setFont('helvetica', opts.bold?'bold':'normal');
+    doc.setFontSize(opts.big?11:9.5);
+    doc.setTextColor(opts.color||ink);
+    doc.text(label, totX0, ty);
+    doc.text(value, totX1, ty, {align:'right'});
+    ty += opts.big?7:6;
+  }
+  if(cfg.showTotals){
+    if(cfg.showTax){
+      totalLine('Total Hors Taxes (HT)', fmt(data.totalHT));
+      totalLine(data.tvaOn?'TVA (18%)':'TVA (non assujetti)', fmt(data.tva));
+      totalLine('Total TTC', fmt(data.ttc));
+    }
+    if(data.aibRate>0){ totalLine(`Retenue AIB (${data.aibRate}%)`, '- '+fmt(data.aib), {color:danger}); }
+    doc.setDrawColor(ink); doc.setLineWidth(0.5);
+    doc.line(totX0, ty-3, totX1, ty-3);
+    ty += 2;
+    totalLine(cfg.netLabel || 'Total', fmt(data.net), {bold:true, big:true, color:emeraldDark});
+  }
+
+  // Bloc d'information additionnelle propre au type de document (Avoir/BL/Reçu)
+  if(cfg.extra){
+    const ex = data.extra || {};
+    let exText = '';
+    if(cfg.extra==='origin' && ex.originRef) exText = `Facture d'origine : ${ex.originRef}`;
+    else if(cfg.extra==='delivery' && ex.deliveryAddr) exText = `Adresse de livraison : ${ex.deliveryAddr}`;
+    else if(cfg.extra==='payment') exText = `Mode de paiement : ${ex.paymentMethod||''}` + (ex.paymentRef?` — Facture réglée : ${ex.paymentRef}`:'');
+    if(exText){
+      doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.setTextColor(ink);
+      doc.text(doc.splitTextToSize(exText, 78), totX0, ty+4);
+      ty += 10;
+    }
+  }
+
+  let footY = 272;
+  if(settings.footerMessage && settings.footerMessage.trim()){
+    const msgLines = doc.splitTextToSize(settings.footerMessage, pageW-margin*2-6);
+    const msgH = msgLines.length*4.2 + 6;
+    footY -= msgH;
+    doc.setFillColor(241,235,220);
+    doc.rect(margin, footY-4, pageW-margin*2, msgH, 'F');
+    doc.setDrawColor(emerald); doc.setLineWidth(0.8);
+    doc.line(margin, footY-4, margin, footY-4+msgH);
+    doc.setFont('helvetica','italic'); doc.setFontSize(8.5); doc.setTextColor(ink);
+    doc.text(msgLines, margin+4, footY+1);
+    footY += msgH;
+  }
+  doc.setDrawColor(line); doc.setLineWidth(0.2);
+  doc.line(margin, footY, pageW-margin, footY);
+  doc.setFont('helvetica','normal'); doc.setFontSize(7.2); doc.setTextColor(muted);
+  const legal = cfg.legal({invDue: data.invDue});
+  doc.text(doc.splitTextToSize(legal, 110), margin, footY+6);
+  doc.roundedRect(pageW-margin-55, footY+3, 55, 18, 2, 2);
+  doc.setFontSize(7.5);
+  if(signatureDataUrl){
+    doc.addImage(signatureDataUrl, 'PNG', pageW-margin-52, footY+4, 49, 11);
+  } else {
+    doc.setTextColor(muted);
+  }
+  doc.text(cfg.signLabel, pageW-margin-27.5, footY+16, {align:'center'});
+
+  doc.save(`${data.invNum || cfg.label.toLowerCase()}.pdf`);
+}
+
+/* ===================== INIT ===================== */
+renderItemsForm();
+renderPresets();
+updateLogoPreview();
+updateEditorForDocType('Facture', 'Brouillon');
+initSignaturePad();
+render();
+
+(async function initAuthSession(){
+  const { data: { session } } = await sb.auth.getSession();
+  if(session){ await enterApp(session); }
+})();
+</script>
+</body>
+</html>
